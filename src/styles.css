@@ -1,0 +1,229 @@
+:root {
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  color: #26364a;
+  background: #edf1f4;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.map-shell, .map-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #edf1f4;
+}
+
+.map-title {
+  position: absolute;
+  z-index: 20;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid rgba(255,255,255,.85);
+  border-radius: 12px;
+  background: rgba(255,255,255,.94);
+  box-shadow: 0 4px 16px rgba(43,58,74,.12);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5a9ad6;
+  box-shadow: 0 0 0 3px rgba(90,154,214,.12);
+}
+
+.search-wrap {
+  position: absolute;
+  z-index: 21;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  height: 48px;
+}
+
+.search-wrap > svg {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #8d9aaa;
+  stroke-width: 1.8;
+}
+
+.search-wrap input {
+  width: 100%;
+  height: 48px;
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 12px;
+  padding: 0 44px 0 48px;
+  outline: none;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 7px 22px rgba(43,58,74,.12);
+  color: #26364a;
+  font: 600 14px "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+.search-wrap input::placeholder { color: #9caabd; font-weight: 400; }
+
+.clear-search {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  top: 10px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #98a4b3;
+  font-size: 22px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.search-results {
+  position: absolute;
+  top: 54px;
+  width: 100%;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  border-radius: 12px;
+  background: rgba(255,255,255,.98);
+  box-shadow: 0 10px 30px rgba(43,58,74,.16);
+  padding: 6px;
+  list-style: none;
+}
+
+.search-results button {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 9px 12px;
+  text-align: left;
+  color: #2d3e52;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+}
+
+.search-results button:hover { background: #edf4fa; }
+.search-results strong { font-size: 13px; }
+.search-results span { margin-top: 2px; color: #8290a1; font-size: 11px; }
+
+.house-panel {
+  position: absolute;
+  z-index: 22;
+  left: 18px;
+  bottom: 24px;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 14px;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 10px 30px rgba(43,58,74,.16);
+  padding: 18px;
+  backdrop-filter: blur(8px);
+}
+
+.house-panel > button {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: #f1f4f7;
+  color: #718096;
+  cursor: pointer;
+}
+
+.house-panel p {
+  color: #8a99aa;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  margin: 0 0 5px;
+}
+
+.house-panel h2 { font-size: 18px; margin: 0; color: #26364a; }
+
+.house-meta {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #edf0f3;
+  margin-top: 14px;
+  padding-top: 12px;
+  color: #7b8898;
+  font-size: 12px;
+}
+
+.locate-button {
+  position: absolute;
+  z-index: 20;
+  right: 18px;
+  bottom: 92px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #26384d;
+  box-shadow: 0 6px 16px rgba(38,56,77,.24);
+  color: white;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.locate-button svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+
+.maplibregl-ctrl-group {
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(43,58,74,.12);
+  overflow: hidden;
+}
+
+.house-popup .maplibregl-popup-content {
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(43,58,74,.18);
+  font: 700 12px "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+@media (max-width: 600px) {
+  .map-title { top: 10px; }
+  .search-wrap { top: 62px; }
+  .house-panel { left: 12px; bottom: 14px; width: calc(100% - 24px); }
+  .locate-button { right: 12px; bottom: 78px; }
+}

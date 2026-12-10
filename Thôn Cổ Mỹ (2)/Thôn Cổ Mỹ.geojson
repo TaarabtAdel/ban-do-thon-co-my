@@ -1,0 +1,7 @@
+{
+"type": "FeatureCollection",
+"name": "Thon Co My",
+"features": [
+{ "type": "Feature", "properties": { "Name": "Đường test" }, "geometry": { "type": "LineString", "coordinates": [ [ 107.0810079, 17.0009413, 0.0 ], [ 107.0848928, 17.0009192, 0.0 ], [ 107.0856659, 17.0012225, 0.0 ] ] } }
+]
+}
