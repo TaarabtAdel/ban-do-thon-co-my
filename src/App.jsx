@@ -5,14 +5,90 @@ const MAP_STYLE =
   "https://api.maptiler.com/maps/dataviz-light/style.json?key=gD24Fo4QKWZcr1lYM7WT";
 
 const HOUSE_FILES = [
-  "layer-1-20.geojson",
-  "layer-21-40.geojson",
-  "layer-41-60.geojson",
-  "layer-61-80.geojson",
-  "layer-81-111.geojson",
-  "layer-112-200.geojson",
-  "layer-201-230.geojson",
+  "Layer 1-20.geojson",
+  "Layer 21-40.geojson",
+  "Layer 41-60.geojson",
+  "Layer 61-80.geojson",
+  "Layer 81-111.geojson",
+  "Layer 112-200.geojson",
+  "Layer 201-230.geojson",
+  "Layer 300-400.geojson",
+  "Layer 400-500.geojson",
 ];
+
+function createHouseMarkerImage() {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#2f7a45";
+  context.beginPath();
+  context.arc(size / 2, size / 2, size / 2 - 7, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.moveTo(16, 31);
+  context.lineTo(32, 17);
+  context.lineTo(48, 31);
+  context.lineTo(44, 31);
+  context.lineTo(44, 47);
+  context.lineTo(20, 47);
+  context.lineTo(20, 31);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = "#2f7a45";
+  context.fillRect(29, 38, 6, 9);
+
+  return context.getImageData(0, 0, size, size);
+}
+
+function createSelectedHouseMarkerImage() {
+  const width = 96;
+  const height = 112;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ed1c24";
+  context.beginPath();
+  context.moveTo(48, 108);
+  context.bezierCurveTo(42, 96, 13, 69, 13, 43);
+  context.bezierCurveTo(13, 21, 29, 8, 48, 8);
+  context.bezierCurveTo(67, 8, 83, 21, 83, 43);
+  context.bezierCurveTo(83, 69, 54, 96, 48, 108);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.arc(48, 43, 18, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#2f7a45";
+  context.beginPath();
+  context.moveTo(36, 43);
+  context.lineTo(48, 33);
+  context.lineTo(60, 43);
+  context.lineTo(57, 43);
+  context.lineTo(57, 54);
+  context.lineTo(39, 54);
+  context.lineTo(39, 43);
+  context.closePath();
+  context.fill();
+  context.fillRect(45, 47, 6, 7);
+
+  return context.getImageData(0, 0, width, height);
+}
 
 function polygonArea(feature) {
   const ring = feature?.geometry?.coordinates?.[0];
@@ -41,9 +117,17 @@ export default function App() {
   const mapRef = useRef(null);
   const popupRef = useRef(null);
   const selectedIdRef = useRef(null);
+  const routeOriginRef = useRef(null);
+  const routeDestinationRef = useRef(null);
+  const routeModeRef = useRef(null);
   const [houses, setHouses] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedHouse, setSelectedHouse] = useState(null);
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [isRouting, setIsRouting] = useState(false);
+  const [routeMode, setRouteMode] = useState(null);
+  const [routeOrigin, setRouteOrigin] = useState(null);
+  const [routeDestination, setRouteDestination] = useState(null);
 
   const searchResults = useMemo(() => {
     const value = search.trim().toLowerCase();
@@ -107,6 +191,7 @@ export default function App() {
     });
 
     mapRef.current = map;
+    window.__banDoMap = map;
     popupRef.current = new maplibregl.Popup({
       closeButton: false,
       closeOnClick: false,
@@ -128,7 +213,10 @@ export default function App() {
 
     map.on("click", "houses-fill", (event) => {
       const feature = event.features?.[0];
-      if (feature) selectHouse(feature);
+      if (feature) {
+        event.preventDefault?.();
+        selectHouse(feature);
+      }
     });
 
     map.on("moveend", () => {
@@ -151,6 +239,7 @@ export default function App() {
     return () => {
       popupRef.current?.remove();
       map.remove();
+      if (window.__banDoMap === map) delete window.__banDoMap;
       mapRef.current = null;
     };
   }, []);
@@ -197,10 +286,11 @@ export default function App() {
         "fill-extrusion-color": [
           "case",
           ["boolean", ["feature-state", "selected"], false],
-          "#7fa7c5",
-          "#b2b8a6",
+          "#ef9a32",
+          "#ef7d16",
         ],
-        "fill-extrusion-opacity": 0.92,
+        "fill-extrusion-vertical-gradient": true,
+        "fill-extrusion-opacity": 0.96,
       },
     });
 
@@ -209,9 +299,125 @@ export default function App() {
       type: "line",
       source: "houses",
       paint: {
-        "line-color": "#5f7467",
+        "line-color": "#76513f",
         "line-width": 1,
         "line-opacity": 0.8,
+      },
+    });
+
+    if (!map.hasImage("house-marker")) {
+      map.addImage("house-marker", createHouseMarkerImage());
+    }
+    if (!map.hasImage("selected-house-marker")) {
+      map.addImage("selected-house-marker", createSelectedHouseMarkerImage());
+    }
+
+    map.addLayer({
+      id: "houses-markers",
+      type: "symbol",
+      source: "houses",
+      minzoom: 14,
+      layout: {
+        "icon-image": "house-marker",
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          14,
+          0.20,
+          16,
+          0.28,
+          18,
+          0.36,
+        ],
+        "icon-anchor": "center",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+    });
+
+    map.on("mouseenter", "houses-markers", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "houses-markers", () => {
+      map.getCanvas().style.cursor = "";
+    });
+    map.on("click", "houses-markers", (event) => {
+      const feature = event.features?.[0];
+      if (feature) selectHouse(feature);
+    });
+
+    map.on("click", (event) => {
+      const feature = map.queryRenderedFeatures(event.point, {
+        layers: ["houses-markers", "houses-fill"],
+      })[0];
+      if (feature) selectHouse(feature);
+    });
+
+    map.addSource("selected-house-point", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
+
+    map.addSource("route", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
+
+    map.addLayer({
+      id: "route-casing",
+      type: "line",
+      source: "route",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#ffffff", "line-width": 10, "line-opacity": 0.9 },
+    });
+
+    map.addLayer({
+      id: "route-line",
+      type: "line",
+      source: "route",
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#1976d2", "line-width": 6, "line-opacity": 0.96 },
+    });
+
+    map.addSource("route-origin", {
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
+    });
+
+    map.addLayer({
+      id: "route-origin-point",
+      type: "symbol",
+      source: "route-origin",
+      layout: {
+        "icon-image": "selected-house-marker",
+        "icon-size": 0.46,
+        "icon-anchor": "bottom",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+    });
+
+    map.addLayer({
+      id: "selected-house-marker-layer",
+      type: "symbol",
+      source: "selected-house-point",
+      layout: {
+        "icon-image": "selected-house-marker",
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          14,
+          0.34,
+          16,
+          0.46,
+          18,
+          0.58,
+        ],
+        "icon-anchor": "bottom",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
       },
     });
 
@@ -250,6 +456,11 @@ export default function App() {
       { selected: true }
     );
 
+    if (!routeOriginRef.current) {
+      const currentCenter = map.getCenter();
+      routeOriginRef.current = { lng: currentCenter.lng, lat: currentCenter.lat };
+    }
+
     const bounds = polygonBounds(feature);
     if (bounds) {
       map.fitBounds(bounds, {
@@ -261,19 +472,59 @@ export default function App() {
     }
 
     const area = polygonArea(feature);
-    setSelectedHouse({
+    const center = bounds?.getCenter();
+    const lng = Number.isFinite(center?.lng) ? center.lng : null;
+    const lat = Number.isFinite(center?.lat) ? center.lat : null;
+
+    const house = {
       id: houseId,
       name: `Nhà số ${feature.properties.Name}`,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
-    });
+      lng,
+      lat,
+      coordinates: lng !== null && lat !== null
+        ? `${lat.toFixed(6)}, ${lng.toFixed(6)}`
+        : "Chưa xác định",
+    };
 
-    const ring = feature.geometry.coordinates[0];
-    const lng = ring.reduce((sum, coordinate) => sum + coordinate[0], 0) / ring.length;
-    const lat = ring.reduce((sum, coordinate) => sum + coordinate[1], 0) / ring.length;
-    popupRef.current
-      ?.setLngLat([lng, lat])
-      .setHTML(`<strong>Nhà số ${feature.properties.Name}</strong>`)
-      .addTo(map);
+    if (routeModeRef.current === "select-destination") {
+      const origin = routeOriginRef.current;
+      map.getSource("selected-house-point")?.setData({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: houseId } }],
+      });
+      setRouteDestination(house);
+      setSelectedHouse(house);
+      routeDestinationRef.current = house;
+      routeModeRef.current = "route-active";
+      setRouteMode("route-active");
+      setSearch("");
+      calculateRouteBetween(origin, house);
+      return;
+    }
+
+    if (routeModeRef.current === "select-origin") {
+      const destination = routeDestinationRef.current;
+      map.getSource("route-origin")?.setData({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: houseId } }],
+      });
+      setRouteOrigin(house);
+      setSelectedHouse(house);
+      setRouteMode("route-active");
+      setSearch("");
+      routeOriginRef.current = { lng: house.lng, lat: house.lat };
+      routeDestinationRef.current = destination;
+      routeModeRef.current = "route-active";
+      calculateRouteBetween(house, destination);
+      return;
+    }
+
+    map.getSource("selected-house-point")?.setData({
+      type: "FeatureCollection",
+      features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: houseId } }],
+    });
+    setSelectedHouse(house);
   }
 
   function focusSearchResult(feature) {
@@ -300,6 +551,110 @@ export default function App() {
     });
   }
 
+  async function calculateRoute(destination) {
+    const origin = routeOriginRef.current || mapRef.current?.getCenter();
+    if (!origin || destination?.lat == null || destination?.lng == null) return;
+    await calculateRouteBetween(
+      { lat: origin.lat, lng: origin.lng, name: "Điểm xuất phát" },
+      destination
+    );
+  }
+
+  async function calculateRouteBetween(origin, destination) {
+    if (!mapRef.current || origin?.lat == null || origin?.lng == null || destination?.lat == null || destination?.lng == null) return;
+
+    setIsRouting(true);
+    setRouteInfo(null);
+
+    try {
+      const originLng = origin.lng;
+      const originLat = origin.lat;
+      const url = `https://router.project-osrm.org/route/v1/driving/${originLng},${originLat};${destination.lng},${destination.lat}?steps=true&geometries=geojson&overview=full`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Không thể lấy tuyến đường");
+
+      const data = await response.json();
+      const route = data.routes?.[0];
+      if (!route) throw new Error("Không tìm thấy tuyến đường");
+
+      mapRef.current.getSource("route")?.setData({
+        type: "FeatureCollection",
+        features: [{
+          type: "Feature",
+          properties: {},
+          geometry: route.geometry,
+        }],
+      });
+
+      const steps = route.legs?.[0]?.steps || [];
+      setRouteInfo({
+        distance: route.distance,
+        duration: route.duration,
+        steps: steps.map((step) => ({
+          name: step.name || "Đường trong khu vực",
+          distance: step.distance,
+          maneuver: step.maneuver?.type || "continue",
+        })),
+      });
+
+      const coordinates = route.geometry.coordinates;
+      if (coordinates.length) {
+        const bounds = coordinates.reduce(
+          (result, coordinate) => result.extend(coordinate),
+          new maplibregl.LngLatBounds(coordinates[0], coordinates[0])
+        );
+        mapRef.current.fitBounds(bounds, { padding: 180, maxZoom: 17, pitch: 55, duration: 900 });
+      }
+    } catch (error) {
+      setRouteInfo({ error: error.message });
+    } finally {
+      setIsRouting(false);
+    }
+  }
+
+  function startFromHouse(house) {
+    clearRoute();
+    routeModeRef.current = "select-destination";
+    routeOriginRef.current = { lng: house.lng, lat: house.lat };
+    routeDestinationRef.current = null;
+    mapRef.current?.getSource("route-origin")?.setData({
+      type: "FeatureCollection",
+      features: [{ type: "Feature", geometry: { type: "Point", coordinates: [house.lng, house.lat] }, properties: { id: house.id } }],
+    });
+    mapRef.current?.getSource("selected-house-point")?.setData({
+      type: "FeatureCollection",
+      features: [],
+    });
+    setRouteOrigin(house);
+    setRouteDestination(null);
+    setRouteMode("select-destination");
+  }
+
+  function startToHouse(house) {
+    clearRoute();
+    routeModeRef.current = "select-origin";
+    routeOriginRef.current = null;
+    routeDestinationRef.current = house;
+    mapRef.current?.getSource("route-origin")?.setData({
+      type: "FeatureCollection",
+      features: [],
+    });
+    mapRef.current?.getSource("selected-house-point")?.setData({
+      type: "FeatureCollection",
+      features: [{ type: "Feature", geometry: { type: "Point", coordinates: [house.lng, house.lat] }, properties: { id: house.id } }],
+    });
+    setRouteDestination(house);
+    setRouteOrigin(null);
+    setRouteMode("select-origin");
+  }
+
+  function clearRoute() {
+    const map = mapRef.current;
+    map?.getSource("route")?.setData({ type: "FeatureCollection", features: [] });
+    map?.getSource("route-origin")?.setData({ type: "FeatureCollection", features: [] });
+    setRouteInfo(null);
+  }
+
   function clearSelection() {
     const map = mapRef.current;
     if (map && selectedIdRef.current !== null) {
@@ -309,6 +664,18 @@ export default function App() {
       );
     }
     selectedIdRef.current = null;
+    routeOriginRef.current = null;
+    routeDestinationRef.current = null;
+    routeModeRef.current = null;
+    setRouteMode(null);
+    setRouteOrigin(null);
+    setRouteDestination(null);
+    clearRoute();
+    routeOriginRef.current = null;
+    map?.getSource("selected-house-point")?.setData({
+      type: "FeatureCollection",
+      features: [],
+    });
     setSelectedHouse(null);
     popupRef.current?.remove();
   }
@@ -331,6 +698,12 @@ export default function App() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           type="search"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && searchResults.length > 0) {
+              event.preventDefault();
+              focusSearchResult(searchResults[0]);
+            }
+          }}
           placeholder="Tìm số nhà hoặc địa điểm"
           aria-label="Tìm kiếm địa điểm"
         />
@@ -364,12 +737,92 @@ export default function App() {
 
       {selectedHouse && (
         <aside className="house-panel" role="dialog" aria-label={selectedHouse.name}>
-          <button type="button" aria-label="Đóng" onClick={clearSelection}>×</button>
-          <p>Thông tin thửa nhà</p>
-          <h2>{selectedHouse.name}</h2>
-          <div className="house-meta">
-            <span>Mã: <strong>{selectedHouse.id}</strong></span>
-            <span>{selectedHouse.area || "Diện tích chưa xác định"}</span>
+          <button className="house-panel-close" type="button" aria-label="Đóng" onClick={clearSelection}>×</button>
+          <div className="house-panel-header">
+            <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
+            <h2>{selectedHouse.name}</h2>
+            <p>Vị trí: thôn Cổ Mỹ, xã Triệu Phong, tỉnh Quảng Trị</p>
+            <p>Tọa độ: {selectedHouse.coordinates}</p>
+          </div>
+          {routeMode && (
+            <div className="route-point-fields">
+              <div>
+                <span>○</span>
+                <strong>{routeOrigin?.name || "Nhập điểm xuất phát..."}</strong>
+              </div>
+              <button type="button" aria-label="Đổi chiều" onClick={() => {
+                if (routeOrigin && routeDestination) {
+                  const oldOrigin = routeOrigin;
+                  const oldDestination = routeDestination;
+                  setRouteOrigin(oldDestination);
+                  setRouteDestination(oldOrigin);
+                  routeOriginRef.current = { lng: oldDestination.lng, lat: oldDestination.lat };
+                  calculateRouteBetween(oldDestination, oldOrigin);
+                }
+              }}>↕</button>
+              <div>
+                <span>⌖</span>
+                <strong>{routeDestination?.name || "Nhập điểm đến..."}</strong>
+              </div>
+              {routeMode === "select-destination" && <p>Chọn điểm đến trên bản đồ</p>}
+              {routeMode === "select-origin" && <p>Chọn điểm bắt đầu trên bản đồ</p>}
+              {routeMode === "route-active" && <p>Tuyến đường đang hiển thị trên bản đồ</p>}
+            </div>
+          )}
+          <div className="house-directions">
+            <button
+              type="button"
+              onClick={() => startToHouse(selectedHouse)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 22s7-6.1 7-12A7 7 0 1 0 5 10c0 5.9 7 12 7 12Z" />
+                <circle cx="12" cy="10" r="2.4" />
+              </svg>
+              Đến đây
+            </button>
+            <button
+              type="button"
+              onClick={() => startFromHouse(selectedHouse)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 3 8 18-8-4-8 4 8-18Z" />
+              </svg>
+              Từ đây
+            </button>
+          </div>
+          {routeInfo && (
+            <div className="route-panel">
+              {routeInfo.error ? (
+                <p className="route-error">{routeInfo.error}</p>
+              ) : (
+                <>
+                  <div className="route-summary">
+                    <strong>{(routeInfo.distance / 1000).toFixed(1)} km</strong>
+                    <span>{Math.max(1, Math.round(routeInfo.duration / 60))} phút</span>
+                  </div>
+                  <p className="route-status">{isRouting ? "Đang tính đường..." : "Tuyến đường thử"}</p>
+                  <div className="route-steps">
+                    {routeInfo.steps.map((step, index) => (
+                      <div className="route-step" key={`${step.name}-${index}`}>
+                        <span className="route-step-arrow">↑</span>
+                        <div>
+                          <strong>{step.name}</strong>
+                          <span>{step.distance >= 1000 ? `${(step.distance / 1000).toFixed(1)} km` : `${Math.round(step.distance)} m`}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {isRouting && !routeInfo && <div className="route-loading">Đang tính tuyến đường...</div>}
+          <div className="house-panel-body">
+            <p>Thông tin thửa nhà</p>
+            <div className="house-meta">
+              <span>Mã: <strong>{selectedHouse.id}</strong></span>
+              <span>{selectedHouse.area || "Diện tích chưa xác định"}</span>
+            </div>
           </div>
         </aside>
       )}
