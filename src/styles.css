@@ -420,3 +420,45 @@ html, body, #root {
   .house-panel-body { padding: 12px 20px 24px; }
   .locate-button { right: 12px; bottom: 78px; }
 }
+
+.gps-start, .gps-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px 20px;
+  color: white;
+  background: #17191d;
+}
+.gps-start small, .gps-panel small { color: #cbd5e1; }
+.gps-start button, .gps-panel button {
+  background: #126753;
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gps-panel {
+  position: absolute;
+  z-index: 30;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 94vw);
+  border-radius: 18px;
+  box-shadow: 0 5px 24px #0004;
+}
+.gps-panel strong { font-size: 20px; }
+.gps-panel div { display: flex; gap: 8px; }
+.gps-panel button { flex: 1; font-size: 14px; }
+.gps-panel button:last-child { background: #ab3535; }
+.map-shell:has(.gps-panel) :is(.search-wrap,.locate-button) { display: none; }
+.gps-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1677ff;
+  border: 3px solid white;
+  box-shadow: 0 0 0 10px #1677ff33, 0 2px 6px #0005;
+}

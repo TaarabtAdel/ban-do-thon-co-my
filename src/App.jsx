@@ -1,3 +1,4 @@
+import { fetchRoute, navigate } from "./navigation.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 
@@ -163,6 +164,9 @@ function formatRouteStep({ maneuver = {}, name, distance }) {
 }
 
 export default function App() {
+  const [live, setLive] = useState(null);
+  const session = useRef(null);
+  const preview = useRef(null);
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
@@ -262,15 +266,8 @@ export default function App() {
       map.getCanvas().style.cursor = "";
     });
 
-    map.on("click", "houses-fill", (event) => {
-      const feature = event.features?.[0];
-      if (feature) {
-        event.preventDefault?.();
-        selectHouse(feature);
-      }
-    });
-
     map.on("moveend", () => {
+      if (session.current) return;
       const center = map.getCenter();
       history.replaceState(
         null,
@@ -289,6 +286,8 @@ export default function App() {
 
     return () => {
       popupRef.current?.remove();
+      session.current?.stop();
+      preview.current?.abort();
       map.remove();
       if (window.__banDoMap === map) delete window.__banDoMap;
       mapRef.current = null;
@@ -393,11 +392,6 @@ export default function App() {
     map.on("mouseleave", "houses-markers", () => {
       map.getCanvas().style.cursor = "";
     });
-    map.on("click", "houses-markers", (event) => {
-      const feature = event.features?.[0];
-      if (feature) selectHouse(feature);
-    });
-
     map.on("click", (event) => {
       const feature = map.queryRenderedFeatures(event.point, {
         layers: ["houses-markers", "houses-fill"],
@@ -500,6 +494,8 @@ export default function App() {
   }
 
   function selectHouse(feature) {
+    if (session.current) return;
+    if (routeModeRef.current === "route-active") clearSelection();
     const map = mapRef.current;
     if (!map || !feature) return;
 
@@ -613,31 +609,56 @@ export default function App() {
     });
   }
 
-  async function calculateRoute(destination) {
-    const origin = routeOriginRef.current || mapRef.current?.getCenter();
-    if (!origin || destination?.lat == null || destination?.lng == null) return;
-    await calculateRouteBetween(
-      { lat: origin.lat, lng: origin.lng, name: "Điểm xuất phát" },
-      destination
+  function startNavigation(destination) {
+    const map = mapRef.current;
+    clearRoute();
+    setSearch("");
+    map.getSource("selected-house-point")?.setData({
+      type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [destination.lng, destination.lat] },
+    });
+    const dot = document.createElement("div");
+    dot.className = "gps-dot";
+    const marker = new maplibregl.Marker({ element: dot });
+    let first = true;
+    const navigation = navigate(destination, formatRouteStep,
+      state => setLive({ ...state, target: destination.name }),
+      (center, heading, speed) => {
+        marker.setLngLat(center);
+        if (first) marker.addTo(map);
+        const bearing = Number.isFinite(heading) && speed > 1 ? heading : first ? 0 : map.getBearing();
+        map.easeTo({ center, bearing, zoom: first ? 17 : map.getZoom(), pitch: 40, duration: 600 });
+        first = false;
+      },
+      geometry => map.getSource("route")?.setData({ type: "Feature", properties: {}, geometry })
     );
+    session.current = {
+      toggle: navigation.toggle,
+      stop() {
+        navigation.stop();
+        marker.remove();
+      },
+    };
+  }
+
+  function stopNavigation() {
+    session.current?.stop();
+    session.current = null;
+    setLive(null);
+    clearSelection();
+    mapRef.current?.easeTo({ bearing: 0, pitch: 0 });
   }
 
   async function calculateRouteBetween(origin, destination) {
     if (!mapRef.current || origin?.lat == null || origin?.lng == null || destination?.lat == null || destination?.lng == null) return;
 
+    preview.current?.abort();
+    const request = new AbortController();
+    preview.current = request;
     setIsRouting(true);
     setRouteInfo(null);
-
     try {
-      const originLng = origin.lng;
-      const originLat = origin.lat;
-      const url = `https://router.project-osrm.org/route/v1/driving/${originLng},${originLat};${destination.lng},${destination.lat}?steps=true&geometries=geojson&overview=full`;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Không thể lấy tuyến đường");
-
-      const data = await response.json();
-      const route = data.routes?.[0];
-      if (!route) throw new Error("Không tìm thấy tuyến đường");
+      const route = await fetchRoute(origin, destination, request.signal);
+      if (request.signal.aborted) return;
 
       mapRef.current.getSource("route")?.setData({
         type: "FeatureCollection",
@@ -664,9 +685,9 @@ export default function App() {
         mapRef.current.fitBounds(bounds, { padding: 180, maxZoom: 17, pitch: 55, duration: 900 });
       }
     } catch (error) {
-      setRouteInfo({ error: error.message });
+      if (!request.signal.aborted) setRouteInfo({ error: error.message });
     } finally {
-      setIsRouting(false);
+      if (!request.signal.aborted) setIsRouting(false);
     }
   }
 
@@ -707,6 +728,8 @@ export default function App() {
   }
 
   function clearRoute() {
+    preview.current?.abort();
+    setIsRouting(false);
     const map = mapRef.current;
     map?.getSource("route")?.setData({ type: "FeatureCollection", features: [] });
     map?.getSource("route-origin")?.setData({ type: "FeatureCollection", features: [] });
@@ -793,7 +816,20 @@ export default function App() {
         )}
       </div>
 
-      {selectedHouse && (
+      {live && (
+        <aside className="gps-panel">
+          <small>{live.target} {live.distance != null && " · Còn " + live.distance + " m · " + live.minutes + " phút"}</small>
+          <strong>{live.message}</strong>
+          {live.warning && <small>{live.warning}</small>}
+          <div>
+            {!live.done && <button disabled={!live.voice} onClick={() => session.current?.toggle()}>
+              {!live.voice ? "Máy không hỗ trợ đọc" : live.muted ? "Bật giọng nói" : "Tắt giọng nói"}
+            </button>}
+            <button onClick={stopNavigation}>{live.done ? "Đóng" : "Dừng dẫn đường"}</button>
+          </div>
+        </aside>
+      )}
+      {selectedHouse && !live && (
         <aside className="house-panel" role="dialog" aria-label={selectedHouse.name}>
           <button className="house-panel-close" type="button" aria-label="Đóng" onClick={clearSelection}>×</button>
           <div className="house-panel-header">
@@ -814,6 +850,7 @@ export default function App() {
                   const oldDestination = routeDestination;
                   setRouteOrigin(oldDestination);
                   setRouteDestination(oldOrigin);
+                  routeDestinationRef.current = oldOrigin;
                   routeOriginRef.current = { lng: oldDestination.lng, lat: oldDestination.lat };
                   calculateRouteBetween(oldDestination, oldOrigin);
                 }
@@ -848,6 +885,12 @@ export default function App() {
               Đến đây
             </button>
           </div>
+          {routeMode !== "select-destination" && (
+            <div className="gps-start">
+              <button onClick={() => startNavigation(routeDestination || selectedHouse)}>Bắt đầu dẫn đường</button>
+              <small>Từ GPS đến {(routeDestination || selectedHouse).name}. Tọa độ được gửi đến OSRM để tính tuyến.</small>
+            </div>
+          )}
           {routeInfo && (
             <div className="route-panel">
               {routeInfo.error ? (
@@ -858,7 +901,7 @@ export default function App() {
                     <strong>{(routeInfo.distance / 1000).toFixed(1)} km</strong>
                     <span>{Math.max(1, Math.round(routeInfo.duration / 60))} phút</span>
                   </div>
-                  <p className="route-status">{isRouting ? "Đang tính đường..." : "Tuyến đường thử"}</p>
+                  <p className="route-status">{isRouting ? "Đang tính đường..." : "Xem trước tuyến đường"}</p>
                   <div className="route-steps">
                     {routeInfo.steps.map((step, index) => (
                       <div className="route-step" key={`${step.instruction}-${index}`}>
