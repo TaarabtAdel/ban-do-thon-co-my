@@ -172,6 +172,9 @@ export default function App() {
   const popupRef = useRef(null);
   const selectedIdRef = useRef(null);
   const initialHashRef = useRef(location.hash);
+  const [mapReady, setMapReady] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const locationRequest = useRef(null);
   const routeOriginRef = useRef(null);
   const routeDestinationRef = useRef(null);
   const routeModeRef = useRef(null);
@@ -288,6 +291,7 @@ export default function App() {
       popupRef.current?.remove();
       session.current?.stop();
       preview.current?.abort();
+      locationRequest.current = null;
       map.remove();
       if (window.__banDoMap === map) delete window.__banDoMap;
       mapRef.current = null;
@@ -466,6 +470,7 @@ export default function App() {
       },
     });
 
+    setMapReady(true);
     const firstRing = features[0].geometry.coordinates[0];
     const bounds = features.reduce((result, feature) => {
       feature.geometry.coordinates[0].forEach((coordinate) =>
@@ -489,11 +494,12 @@ export default function App() {
       const houseAtUrl = features.find((feature) =>
         pointInPolygon(lng, lat, feature.geometry.coordinates[0])
       );
-      if (houseAtUrl) map.once("idle", () => selectHouse(houseAtUrl));
+      if (houseAtUrl) map.once("idle", () => !routeModeRef.current && !locationRequest.current && selectHouse(houseAtUrl));
     }
   }
 
   function selectHouse(feature) {
+    cancelLocation();
     if (session.current) return;
     if (routeModeRef.current === "route-active") clearSelection();
     const map = mapRef.current;
@@ -591,6 +597,7 @@ export default function App() {
   }
 
   function resetMap() {
+    clearSelection();
     if (!mapRef.current || !houses.length) return;
 
     const firstRing = houses[0].geometry.coordinates[0];
@@ -610,6 +617,7 @@ export default function App() {
   }
 
   function startNavigation(destination) {
+    cancelLocation();
     const map = mapRef.current;
     clearRoute();
     setSearch("");
@@ -691,7 +699,54 @@ export default function App() {
     }
   }
 
-  function startFromHouse(house) {
+  function cancelLocation() {
+    locationRequest.current = null;
+    setLocating(false);
+  }
+
+  function locateUser() {
+    if (!window.isSecureContext || !navigator.geolocation) {
+      window.alert("Không thể định vị. Hãy mở bản đồ bằng HTTPS trên trình duyệt hỗ trợ GPS.");
+      return;
+    }
+
+    const request = Symbol();
+    locationRequest.current = request;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: { longitude: lng, latitude: lat } }) => {
+        if (locationRequest.current !== request) return;
+        const origin = {
+          id: "gps",
+          name: "Vị trí hiện tại",
+          lng, lat,
+          coordinates: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+        };
+        clearSelection();
+        setSearch("");
+        setSelectedHouse(origin);
+        startFromPoint(origin);
+        const map = mapRef.current;
+        const { clientWidth, clientHeight } = map.getContainer();
+        map.easeTo({
+          center: [lng, lat],
+          zoom: 17,
+          offset: clientWidth <= 600 ? [0, -clientHeight * 0.2] : [215, 0],
+        });
+      },
+      (error) => {
+        if (locationRequest.current !== request) return;
+        cancelLocation();
+        window.alert(error.code === 1
+          ? "Hãy cho phép trình duyệt truy cập vị trí rồi thử lại."
+          : "Không lấy được vị trí hiện tại. Hãy kiểm tra GPS rồi thử lại.");
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  }
+
+  function startFromPoint(house) {
+    cancelLocation();
     clearRoute();
     routeModeRef.current = "select-destination";
     routeOriginRef.current = { lng: house.lng, lat: house.lat };
@@ -710,6 +765,7 @@ export default function App() {
   }
 
   function startToHouse(house) {
+    cancelLocation();
     clearRoute();
     routeModeRef.current = "select-origin";
     routeOriginRef.current = null;
@@ -737,6 +793,7 @@ export default function App() {
   }
 
   function clearSelection() {
+    cancelLocation();
     const map = mapRef.current;
     if (map && selectedIdRef.current !== null) {
       map.setFeatureState(
@@ -835,7 +892,7 @@ export default function App() {
           <div className="house-panel-header">
             <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
             <h2>{selectedHouse.name}</h2>
-            <p>Vị trí: thôn Cổ Mỹ, xã Triệu Phong, tỉnh Quảng Trị</p>
+            {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Triệu Phong, tỉnh Quảng Trị</p>}
             <p>Tọa độ: {selectedHouse.coordinates}</p>
           </div>
           {routeMode && (
@@ -864,10 +921,10 @@ export default function App() {
               {routeMode === "route-active" && <p>Tuyến đường đang hiển thị trên bản đồ</p>}
             </div>
           )}
-          <div className="house-directions">
+          {selectedHouse.id !== "gps" && <div className="house-directions">
             <button
               type="button"
-              onClick={() => startFromHouse(selectedHouse)}
+              onClick={() => startFromPoint(selectedHouse)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m12 3 8 18-8-4-8 4 8-18Z" />
@@ -884,7 +941,7 @@ export default function App() {
               </svg>
               Đến đây
             </button>
-          </div>
+          </div>}
           {routeMode !== "select-destination" && (
             <div className="gps-start">
               <button onClick={() => startNavigation(routeDestination || selectedHouse)}>Bắt đầu dẫn đường</button>
@@ -918,16 +975,31 @@ export default function App() {
             </div>
           )}
           {isRouting && !routeInfo && <div className="route-loading">Đang tính tuyến đường...</div>}
-          <div className="house-panel-body">
+          {selectedHouse.id !== "gps" && <div className="house-panel-body">
             <p>Thông tin thửa nhà</p>
             <div className="house-meta">
               <span>Mã: <strong>{selectedHouse.id}</strong></span>
               <span>{selectedHouse.area || "Diện tích chưa xác định"}</span>
             </div>
-          </div>
+          </div>}
         </aside>
       )}
 
+      <button
+        className="locate-button current-location"
+        type="button"
+        disabled={!mapReady || locating}
+        aria-busy={locating}
+        aria-label="Lấy vị trí hiện tại"
+        title="Lấy vị trí hiện tại"
+        onClick={locateUser}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" fill="currentColor" />
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 1v4M12 19v4M1 12h4M19 12h4" />
+        </svg>
+      </button>
       <button
         className="locate-button"
         type="button"
@@ -936,9 +1008,7 @@ export default function App() {
         onClick={resetMap}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-          <circle cx="12" cy="12" r="8" />
-          <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+          <path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z" />
         </svg>
       </button>
     </main>

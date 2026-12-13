@@ -371,7 +371,7 @@ html, body, #root {
   position: absolute;
   z-index: 20;
   right: 18px;
-  bottom: 92px;
+  bottom: 164px;
   width: 44px;
   height: 44px;
   border: 0;
@@ -408,7 +408,7 @@ html, body, #root {
 @media (max-width: 600px) {
   .map-title { top: 10px; }
   .search-wrap { top: 62px; }
-  .house-panel { left: 0; right: 0; bottom: 0; width: 100%; }
+  .house-panel { top: auto; width: 100%; max-height: 48dvh; }
   .house-panel-header { min-height: 170px; padding: 30px 52px 20px 20px; }
   .house-panel h2 { font-size: 24px; }
   .house-directions { padding: 16px 20px; }
@@ -418,7 +418,7 @@ html, body, #root {
   .route-error,
   .route-loading { padding-left: 20px; padding-right: 20px; }
   .house-panel-body { padding: 12px 20px 24px; }
-  .locate-button { right: 12px; bottom: 78px; }
+  .locate-button { right: 12px; }
 }
 
 .gps-start, .gps-panel {
@@ -462,3 +462,10 @@ html, body, #root {
   border: 3px solid white;
   box-shadow: 0 0 0 10px #1677ff33, 0 2px 6px #0005;
 }
+
+.current-location { bottom: 218px; background: #1664cc; }
+.current-location:disabled { opacity: .6; cursor: wait; }
+.current-location[aria-busy="true"] svg {
+  animation: locating 1s ease-in-out infinite alternate;
+}
+@keyframes locating { to { opacity: .25; } }
