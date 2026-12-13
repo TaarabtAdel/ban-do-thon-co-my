@@ -325,7 +325,6 @@ export default function App() {
       id: "houses-fill",
       type: "fill-extrusion",
       source: "houses",
-      minzoom: 13,
       paint: {
         "fill-extrusion-height": [
           "case",
@@ -372,7 +371,6 @@ export default function App() {
       id: "houses-markers",
       type: "symbol",
       source: "houses",
-      filter: ["step", ["zoom"], ["get", "featured"], 14, true],
       paint: {
         "text-color": "#2149aa",
         "text-halo-color": "#ffffff",
