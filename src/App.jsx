@@ -124,6 +124,44 @@ function pointInPolygon(lng, lat, ring) {
   return inside;
 }
 
+const directions = {
+  left: ["←", "Rẽ trái"],
+  right: ["→", "Rẽ phải"],
+  "slight left": ["↖", "Chếch trái"],
+  "slight right": ["↗", "Chếch phải"],
+  "sharp left": ["↙", "Rẽ ngoặt trái"],
+  "sharp right": ["↘", "Rẽ ngoặt phải"],
+  straight: ["↑", "Đi thẳng"],
+  uturn: ["↶", "Quay đầu"],
+};
+
+function formatRouteStep({ maneuver = {}, name, distance }) {
+  const { type, modifier, exit } = maneuver;
+  const [arrow, action] = directions[modifier] ?? ["•", "Đi tiếp"];
+  const road = name ? ` vào ${name}` : "";
+  if (type === "depart") {
+    return { arrow: "↑", instruction: name ? `Xuất phát trên ${name}` : "Xuất phát", distance };
+  }
+  if (type === "arrive") {
+    const side = modifier === "left" ? " bên trái" : modifier === "right" ? " bên phải" : "";
+    return { arrow: "⚑", instruction: `Đã đến điểm đích${side}` };
+  }
+  if (["roundabout", "rotary", "roundabout turn"].includes(type)) {
+    const instruction = exit ? `Tại vòng xuyến, đi theo lối ra thứ ${exit}` : "Đi vào vòng xuyến";
+    return { arrow: "↺", instruction: instruction + road, distance };
+  }
+  const side = modifier?.endsWith("left") ? " bên trái" : modifier?.endsWith("right") ? " bên phải" : "";
+  const special = {
+    fork: `Đi theo nhánh${side}`,
+    merge: `Nhập làn${side}`,
+    "off ramp": `Đi theo lối ra${side}`,
+    "on ramp": `Đi theo đường dẫn${side}`,
+  };
+  const verb = special[type] ?? action;
+  const suffix = name && (verb === "Đi thẳng" || verb === "Đi tiếp") ? ` trên ${name}` : road;
+  return { arrow, instruction: verb + suffix, distance };
+}
+
 export default function App() {
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
@@ -614,11 +652,7 @@ export default function App() {
       setRouteInfo({
         distance: route.distance,
         duration: route.duration,
-        steps: steps.map((step) => ({
-          name: step.name || "Đường trong khu vực",
-          distance: step.distance,
-          maneuver: step.maneuver?.type || "continue",
-        })),
+        steps: steps.map(formatRouteStep),
       });
 
       const coordinates = route.geometry.coordinates;
@@ -827,11 +861,11 @@ export default function App() {
                   <p className="route-status">{isRouting ? "Đang tính đường..." : "Tuyến đường thử"}</p>
                   <div className="route-steps">
                     {routeInfo.steps.map((step, index) => (
-                      <div className="route-step" key={`${step.name}-${index}`}>
-                        <span className="route-step-arrow">↑</span>
+                      <div className="route-step" key={`${step.instruction}-${index}`}>
+                        <span className="route-step-arrow">{step.arrow}</span>
                         <div>
-                          <strong>{step.name}</strong>
-                          <span>{step.distance >= 1000 ? `${(step.distance / 1000).toFixed(1)} km` : `${Math.round(step.distance)} m`}</span>
+                          <strong>{step.instruction}</strong>
+                          {step.distance > 0 && <span>{step.distance >= 1000 ? `${(step.distance / 1000).toFixed(1)} km` : `${Math.round(step.distance)} m`}</span>}
                         </div>
                       </div>
                     ))}
