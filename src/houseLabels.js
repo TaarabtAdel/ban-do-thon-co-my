@@ -1,22 +1,13 @@
-// Số nhà được hiện nhãn ngay khi xem toàn thôn.
-const featured = new Set([27, 470, 431, 213, 275]);
-
-// Điền tên theo số nhà, ví dụ 351: "Hộ ông Nguyễn Văn A".
-const names = {
-  27: "",
-  470: "",
-  431: "",
-  213: "",
-  275: "",
-};
-
-export function withHouseLabel(feature) {
-  const id = Number(feature.properties.Name);
-  const label = names[id]?.trim() || `Nhà số ${id}`;
+export function withHouseLabel(feature, index) {
+  const { Name, featured } = feature.properties;
+  const name = String(Name ?? "").trim();
+  const number = /^\d+(?:\.0+)?$/.test(name) ? name.replace(/\.0+$/, "") : "";
+  const label = number ? `Nhà số ${number}` : name || "Chưa xác định";
   return {
     ...feature,
-    id,
-    properties: { ...feature.properties, label, featured: featured.has(id) },
+    // Hai thửa có thể trùng tên. ID chỉ dùng trong phiên bản đồ hiện tại.
+    id: index + 1,
+    properties: { ...feature.properties, label, number, featured: featured === true },
   };
 }
 

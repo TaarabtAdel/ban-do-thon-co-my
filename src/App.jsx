@@ -195,7 +195,6 @@ export default function App() {
 
     return houses
       .filter((feature) =>
-        String(feature.properties.Name).includes(value) ||
         feature.properties.label.toLowerCase().includes(value)
       )
       .slice(0, 12);
@@ -219,8 +218,7 @@ export default function App() {
       const features = collections.flatMap((collection) =>
         collection.features
           .filter((feature) => feature.geometry?.type === "Polygon")
-          .map(withHouseLabel)
-      );
+      ).map(withHouseLabel);
       setHouses(features);
     }
 
@@ -321,7 +319,6 @@ export default function App() {
     map.addSource("houses", {
       type: "geojson",
       data: collection,
-      promoteId: "Name",
     });
 
     map.addLayer({
@@ -517,7 +514,7 @@ export default function App() {
     const map = mapRef.current;
     if (!map || !feature) return;
 
-    const houseId = Number(feature.properties.Name);
+    const houseId = feature.id;
 
     if (selectedIdRef.current !== null && selectedIdRef.current !== houseId) {
       map.setFeatureState(
@@ -555,6 +552,7 @@ export default function App() {
     const house = {
       id: houseId,
       name: feature.properties.label,
+      number: feature.properties.number,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
       lng,
       lat,
@@ -990,7 +988,7 @@ export default function App() {
           {selectedHouse.id !== "gps" && <div className="house-panel-body">
             <p>Thông tin thửa nhà</p>
             <div className="house-meta">
-              <span>Mã: <strong>{selectedHouse.id}</strong></span>
+              {selectedHouse.number && <span>Mã: <strong>{selectedHouse.number}</strong></span>}
               <span>{selectedHouse.area || "Diện tích chưa xác định"}</span>
               <span className="house-coordinates">Tọa độ: {selectedHouse.coordinates}</span>
             </div>
