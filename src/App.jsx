@@ -1,3 +1,4 @@
+import { labelLayout, withHouseLabel } from "./houseLabels.js";
 import { requestPosition } from "./location.js";
 import { fetchRoute, navigate } from "./navigation.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -194,7 +195,8 @@ export default function App() {
 
     return houses
       .filter((feature) =>
-        String(feature.properties.Name).toLowerCase().includes(value)
+        String(feature.properties.Name).includes(value) ||
+        feature.properties.label.toLowerCase().includes(value)
       )
       .slice(0, 12);
   }, [houses, search]);
@@ -217,10 +219,7 @@ export default function App() {
       const features = collections.flatMap((collection) =>
         collection.features
           .filter((feature) => feature.geometry?.type === "Polygon")
-          .map((feature) => ({
-            ...feature,
-            id: Number(feature.properties.Name),
-          }))
+          .map(withHouseLabel)
       );
       setHouses(features);
     }
@@ -367,12 +366,24 @@ export default function App() {
       map.addImage("selected-house-marker", createSelectedHouseMarkerImage());
     }
 
+    // Dùng phông chữ có sẵn trong bản đồ nền.
+    const font = map.getStyle().layers
+      .map(layer => layer.layout?.["text-font"])
+      .find(stack => Array.isArray(stack) && stack.length && stack.every(item => typeof item === "string"));
+
     map.addLayer({
       id: "houses-markers",
       type: "symbol",
       source: "houses",
-      minzoom: 14,
+      filter: ["step", ["zoom"], ["get", "featured"], 14, true],
+      paint: {
+        "text-color": "#2149aa",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 2,
+      },
       layout: {
+        ...labelLayout,
+        ...(font && { "text-font": font }),
         "icon-image": "house-marker",
         "icon-size": [
           "interpolate",
@@ -387,7 +398,7 @@ export default function App() {
         ],
         "icon-anchor": "center",
         "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
+        "icon-ignore-placement": false,
       },
     });
 
@@ -543,7 +554,7 @@ export default function App() {
 
     const house = {
       id: houseId,
-      name: `Nhà số ${feature.properties.Name}`,
+      name: feature.properties.label,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
       lng,
       lat,
@@ -593,7 +604,7 @@ export default function App() {
   }
 
   function focusSearchResult(feature) {
-    setSearch(`Nhà số ${feature.properties.Name}`);
+    setSearch(feature.properties.label);
     selectHouse(feature);
   }
 
@@ -863,7 +874,7 @@ export default function App() {
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => focusSearchResult(feature)}
                 >
-                  <strong>Nhà số {feature.properties.Name}</strong>
+                  <strong>{feature.properties.label}</strong>
                   <span>Thôn Cổ Mỹ</span>
                 </button>
               </li>
