@@ -1,3 +1,4 @@
+import HouseQr, { mapHash } from "./HouseQr.jsx";
 import { labelLayout, withHouseLabel } from "./houseLabels.js";
 import { requestPosition } from "./location.js";
 import { fetchRoute, navigate } from "./navigation.js";
@@ -266,12 +267,7 @@ export default function App() {
 
     map.on("moveend", () => {
       if (session.current) return;
-      const center = map.getCenter();
-      history.replaceState(
-        null,
-        "",
-        `#${map.getZoom().toFixed(2)}/${center.lat.toFixed(6)}/${center.lng.toFixed(6)}/${map.getBearing().toFixed(0)}/${map.getPitch().toFixed(0)}`
-      );
+      history.replaceState(null, "", mapHash(map));
     });
 
     const hash = location.hash.replace(/^#/, "").split("/");
@@ -1008,6 +1004,7 @@ export default function App() {
               <span>{selectedHouse.area || "Diện tích chưa xác định"}</span>
               <span className="house-coordinates">Tọa độ: {selectedHouse.coordinates}</span>
             </div>
+            <HouseQr key={selectedHouse.id} house={selectedHouse} mapRef={mapRef} />
           </div>}
         </aside>
       )}
