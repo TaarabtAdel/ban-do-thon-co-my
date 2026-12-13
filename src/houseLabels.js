@@ -13,16 +13,12 @@ export function withHouseLabel(feature, index) {
 
 export const labelLayout = {
   "symbol-sort-key": ["case", ["get", "featured"], 0, 1],
-  "text-field": [
-    "step", ["zoom"],
-    ["case", ["get", "featured"], ["get", "label"], ""],
-    17, ["get", "label"],
-  ],
+  "text-field": ["get", "label"],
   "text-size": ["interpolate", ["linear"], ["zoom"], 14, 12, 19, 15],
   "text-anchor": "bottom",
   "text-offset": [0, -1.2],
   "text-max-width": 10,
-  "text-padding": 5,
-  "text-optional": true,
+  // Giảm khoảng cách khi màn hình nhỏ phải thu xa để xem toàn thôn.
+  "text-padding": ["interpolate", ["linear"], ["zoom"], 13, 2, 14, 7, 15, 13, 17, 6, 19, 3],
   "text-allow-overlap": false,
 };

@@ -172,6 +172,7 @@ export default function App() {
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
+  const housesById = useRef(new Map());
   const selectedIdRef = useRef(null);
   const initialHashRef = useRef(location.hash);
   const [mapReady, setMapReady] = useState(false);
@@ -219,6 +220,7 @@ export default function App() {
         collection.features
           .filter((feature) => feature.geometry?.type === "Polygon")
       ).map(withHouseLabel);
+      housesById.current = new Map(features.map(feature => [feature.id, feature]));
       setHouses(features);
     }
 
@@ -309,13 +311,26 @@ export default function App() {
 
   function addHouseLayers(map, features) {
     const collection = { type: "FeatureCollection", features };
+    // Neo icon vào tâm thửa gốc trước khi MapLibre chia polygon theo ô bản đồ.
+    const markers = {
+      type: "FeatureCollection",
+      features: features.map(feature => ({
+        ...feature,
+        geometry: {
+          type: "Point",
+          coordinates: polygonBounds(feature).getCenter().toArray(),
+        },
+      })),
+    };
     const source = map.getSource("houses");
 
     if (source) {
       source.setData(collection);
+      map.getSource("house-centers").setData(markers);
       return;
     }
 
+    map.addSource("house-centers", { type: "geojson", data: markers });
     map.addSource("houses", {
       type: "geojson",
       data: collection,
@@ -370,15 +385,8 @@ export default function App() {
     map.addLayer({
       id: "houses-markers",
       type: "symbol",
-      source: "houses",
-      paint: {
-        "text-color": "#2149aa",
-        "text-halo-color": "#ffffff",
-        "text-halo-width": 2,
-      },
+      source: "house-centers",
       layout: {
-        ...labelLayout,
-        ...(font && { "text-font": font }),
         "icon-image": "house-marker",
         "icon-size": [
           "interpolate",
@@ -393,21 +401,36 @@ export default function App() {
         ],
         "icon-anchor": "center",
         "icon-allow-overlap": true,
-        "icon-ignore-placement": false,
+        "icon-ignore-placement": true,
       },
     });
 
-    map.on("mouseenter", "houses-markers", () => {
+    map.addLayer({
+      id: "house-labels",
+      type: "symbol",
+      source: "house-centers",
+      paint: {
+        "text-color": "#2149aa",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 2,
+      },
+      layout: {
+        ...labelLayout,
+        ...(font && { "text-font": font }),
+      },
+    });
+
+    map.on("mouseenter", ["house-labels", "houses-markers"], () => {
       map.getCanvas().style.cursor = "pointer";
     });
-    map.on("mouseleave", "houses-markers", () => {
+    map.on("mouseleave", ["house-labels", "houses-markers"], () => {
       map.getCanvas().style.cursor = "";
     });
     map.on("click", (event) => {
       const feature = map.queryRenderedFeatures(event.point, {
-        layers: ["houses-markers", "houses-fill"],
+        layers: ["house-labels", "houses-markers", "houses-fill"],
       })[0];
-      if (feature) selectHouse(feature);
+      if (feature) selectHouse(housesById.current.get(feature.id));
     });
 
     map.addSource("selected-house-point", {
