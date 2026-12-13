@@ -55,6 +55,22 @@ function createHouseMarkerImage() {
   return context.getImageData(0, 0, size, size);
 }
 
+function createGateMarkerImage() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#b63b20";
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(32, 32, 29, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.fill(new Path2D("M10 25 L32 13 L54 25 L51 28 H13 Z M17 30 H47 V49 H41 V35 H23 V49 H17 Z"));
+  return ctx.getImageData(0, 0, 64, 64);
+}
+
 function createSelectedHouseMarkerImage() {
   const width = 96;
   const height = 112;
@@ -411,16 +427,52 @@ export default function App() {
       },
     });
 
-    map.on("mouseenter", ["house-labels", "houses-markers"], () => {
+    // Đặt cổng bên trên lớp tên hộ để nhãn cổng được ưu tiên khi thiếu chỗ.
+    map.addSource("gates", {
+      type: "geojson",
+      data: new URL("./data/Gates.geojson", document.baseURI).href,
+    });
+    map.addImage("gate-marker", createGateMarkerImage(), { pixelRatio: 2 });
+    map.addLayer({
+      id: "gate-markers",
+      type: "symbol",
+      source: "gates",
+      filter: ["==", ["geometry-type"], "Point"],
+      layout: {
+        "icon-image": "gate-marker",
+        "icon-allow-overlap": true,
+        "text-field": ["get", "Name"],
+        ...(font && { "text-font": font }),
+        "text-size": 14,
+        "text-max-width": 10,
+        "text-anchor": "bottom",
+        "text-offset": [0, -1.4],
+        "text-allow-overlap": true,
+      },
+      paint: {
+        "text-color": "#932c18",
+        "text-halo-color": "#fff",
+        "text-halo-width": 2,
+      },
+    });
+
+    const interactiveLayers = ["gate-markers", "house-labels", "houses-markers"];
+    map.on("mouseenter", interactiveLayers, () => {
       map.getCanvas().style.cursor = "pointer";
     });
-    map.on("mouseleave", ["house-labels", "houses-markers"], () => {
+    map.on("mouseleave", interactiveLayers, () => {
       map.getCanvas().style.cursor = "";
     });
     map.on("click", (event) => {
       const feature = map.queryRenderedFeatures(event.point, {
-        layers: ["house-labels", "houses-markers", "houses-fill"],
+        layers: [...interactiveLayers, "houses-fill"],
       })[0];
+      if (feature?.layer.id === "gate-markers") {
+        if (!session.current) {
+          map.easeTo({ center: feature.geometry.coordinates.slice(0, 2), zoom: Math.max(17, map.getZoom()) });
+        }
+        return;
+      }
       if (feature) selectHouse(housesById.current.get(feature.id));
     });
 

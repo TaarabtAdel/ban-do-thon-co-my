@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "Gates",
+"features": [
+{ "type": "Feature", "properties": { "Name": "Cổng Chào Thôn Cổ Mỹ (2)" }, "geometry": { "type": "Point", "coordinates": [ 107.0939511, 17.0172972, 16.5019297 ] } },
+{ "type": "Feature", "properties": { "Name": "Cổng chào Thôn Cổ Mỹ (1)" }, "geometry": { "type": "Point", "coordinates": [ 107.0851862, 17.0054438, 15.2408073 ] } }
+]
+}
