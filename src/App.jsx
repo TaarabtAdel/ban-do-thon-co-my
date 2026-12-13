@@ -916,7 +916,7 @@ export default function App() {
           <div className="house-panel-header">
             <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
             <h2>{selectedHouse.name}</h2>
-            {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Triệu Phong, tỉnh Quảng Trị</p>}
+            {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Cửa Tùng, tỉnh Quảng Trị</p>}
             {selectedHouse.id === "gps" && (
               <p>Tọa độ: {selectedHouse.coordinates}<br />Độ chính xác: khoảng {selectedHouse.accuracy} m</p>
             )}
