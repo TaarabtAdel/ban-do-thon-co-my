@@ -212,7 +212,8 @@ export default function App() {
 
     return places
       .filter((feature) =>
-        feature.properties.label.toLowerCase().includes(value)
+        feature.properties.label.toLowerCase().includes(value) ||
+        (feature.properties.number && `nhà số ${feature.properties.number}`.includes(value))
       )
       .slice(0, 12);
   }, [places, search]);
@@ -939,7 +940,7 @@ export default function App() {
                   onClick={() => focusSearchResult(feature)}
                 >
                   <strong>{feature.properties.label}</strong>
-                  <span>Thôn Cổ Mỹ</span>
+                  <span>{feature.properties.HouseNumber && `Nhà số ${feature.properties.number} · `}Thôn Cổ Mỹ</span>
                 </button>
               </li>
             ))}

@@ -1,8 +1,9 @@
 export function withHouseLabel(feature, index) {
-  const { Name, featured } = feature.properties;
+  const { Name, HouseNumber, featured } = feature.properties;
   const name = String(Name ?? "").trim();
-  const number = /^\d+(?:\.0+)?$/.test(name) ? name.replace(/\.0+$/, "") : "";
-  const label = number ? `Nhà số ${number}` : name || "Chưa xác định";
+  const numericName = /^\d+(?:\.0+)?$/.test(name) ? name.replace(/\.0+$/, "") : "";
+  const number = String(HouseNumber ?? numericName);
+  const label = name && !numericName ? name : number ? `Nhà số ${number}` : "Chưa xác định";
   return {
     ...feature,
     // Hai thửa có thể trùng tên. ID chỉ dùng trong phiên bản đồ hiện tại.
