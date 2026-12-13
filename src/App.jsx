@@ -112,11 +112,24 @@ function polygonBounds(feature) {
   );
 }
 
+function pointInPolygon(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    const crosses = (yi > lat) !== (yj > lat) &&
+      lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
 export default function App() {
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
   const selectedIdRef = useRef(null);
+  const initialHashRef = useRef(location.hash);
   const routeOriginRef = useRef(null);
   const routeDestinationRef = useRef(null);
   const routeModeRef = useRef(null);
@@ -435,6 +448,17 @@ export default function App() {
       pitch: 55,
       duration: 800,
     });
+
+    const [zoom, lat, lng, bearing, pitch] = initialHashRef.current
+      .replace(/^#/, "")
+      .split("/")
+      .map(Number);
+    if ([zoom, lat, lng, bearing, pitch].every(Number.isFinite)) {
+      const houseAtUrl = features.find((feature) =>
+        pointInPolygon(lng, lat, feature.geometry.coordinates[0])
+      );
+      if (houseAtUrl) map.once("idle", () => selectHouse(houseAtUrl));
+    }
   }
 
   function selectHouse(feature) {
@@ -772,6 +796,15 @@ export default function App() {
           <div className="house-directions">
             <button
               type="button"
+              onClick={() => startFromHouse(selectedHouse)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 3 8 18-8-4-8 4 8-18Z" />
+              </svg>
+              Từ đây
+            </button>
+            <button
+              type="button"
               onClick={() => startToHouse(selectedHouse)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -779,15 +812,6 @@ export default function App() {
                 <circle cx="12" cy="10" r="2.4" />
               </svg>
               Đến đây
-            </button>
-            <button
-              type="button"
-              onClick={() => startFromHouse(selectedHouse)}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 3 8 18-8-4-8 4 8-18Z" />
-              </svg>
-              Từ đây
             </button>
           </div>
           {routeInfo && (
