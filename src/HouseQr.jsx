@@ -24,7 +24,7 @@ export default function HouseQr({ house, mapRef }) {
       </button>
       <dialog className="house-qr" ref={dialog} aria-labelledby="house-qr-title">
         <h2 id="house-qr-title">{house.name}</h2>
-        <p>Quét mã để mở nhà này trên bản đồ</p>
+        <p>Quét mã để mở địa điểm này trên bản đồ</p>
         {url && (
           <>
             <QRCodeSVG value={url} size={260} marginSize={4} level="M" title={house.name} />

@@ -189,7 +189,6 @@ export default function App() {
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
   const popupRef = useRef(null);
-  const housesById = useRef(new Map());
   const selectedIdRef = useRef(null);
   const initialHashRef = useRef(location.hash);
   const [mapReady, setMapReady] = useState(false);
@@ -198,7 +197,7 @@ export default function App() {
   const routeOriginRef = useRef(null);
   const routeDestinationRef = useRef(null);
   const routeModeRef = useRef(null);
-  const [houses, setHouses] = useState([]);
+  const [places, setPlaces] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedHouse, setSelectedHouse] = useState(null);
   const [routeInfo, setRouteInfo] = useState(null);
@@ -211,25 +210,30 @@ export default function App() {
     const value = search.trim().toLowerCase();
     if (!value) return [];
 
-    return houses
+    return places
       .filter((feature) =>
         feature.properties.label.toLowerCase().includes(value)
       )
       .slice(0, 12);
-  }, [houses, search]);
+  }, [places, search]);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadHouses() {
-      const collections = await Promise.all(
-        HOUSE_FILES.map((file) =>
-          fetch(`./data/${encodeURIComponent(file)}`).then((response) => {
-            if (!response.ok) throw new Error(`Không thể tải ${file}`);
-            return response.json();
-          })
-        )
-      );
+    async function loadPlaces() {
+      async function loadFile(file) {
+        const response = await fetch(`./data/${encodeURIComponent(file)}`);
+        if (!response.ok) throw new Error(`Không thể tải ${file}`);
+        return response.json();
+      }
+
+      const [gates, ...collections] = await Promise.all([
+        loadFile("Gates.geojson").catch(error => {
+          console.error(error);
+          return { features: [] };
+        }),
+        ...HOUSE_FILES.map(loadFile),
+      ]);
 
       if (cancelled) return;
 
@@ -237,11 +241,17 @@ export default function App() {
         collection.features
           .filter((feature) => feature.geometry?.type === "Polygon")
       ).map(withHouseLabel);
-      housesById.current = new Map(features.map(feature => [feature.id, feature]));
-      setHouses(features);
+      const points = gates.features
+        .filter(feature => feature.geometry?.type === "Point")
+        .map((feature, index) => ({
+          ...feature,
+          id: features.length + index + 1,
+          properties: { ...feature.properties, label: String(feature.properties.Name || "Chưa xác định"), infoTitle: "Thông tin cổng chào" },
+        }));
+      setPlaces([...features, ...points]);
     }
 
-    loadHouses().catch((error) => console.error(error));
+    loadPlaces().catch((error) => console.error(error));
     return () => {
       cancelled = true;
     };
@@ -307,16 +317,19 @@ export default function App() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !houses.length) return;
+    if (!map || !places.length) return;
 
     if (!map.isStyleLoaded()) {
-      map.once("load", () => addHouseLayers(map, houses));
+      map.once("load", () => addPlaceLayers(map, places));
       return;
     }
-    addHouseLayers(map, houses);
-  }, [houses]);
+    addPlaceLayers(map, places);
+  }, [places]);
 
-  function addHouseLayers(map, features) {
+  function addPlaceLayers(map, places) {
+    const features = places.filter(place => place.geometry.type === "Polygon");
+    const points = places.filter(place => place.geometry.type === "Point");
+    const placesById = new Map(places.map(place => [place.id, place]));
     const collection = { type: "FeatureCollection", features };
     // Neo icon vào tâm thửa gốc trước khi MapLibre chia polygon theo ô bản đồ.
     const markers = {
@@ -430,7 +443,7 @@ export default function App() {
     // Đặt cổng bên trên lớp tên hộ để nhãn cổng được ưu tiên khi thiếu chỗ.
     map.addSource("gates", {
       type: "geojson",
-      data: new URL("./data/Gates.geojson", document.baseURI).href,
+      data: { type: "FeatureCollection", features: points },
     });
     map.addImage("gate-marker", createGateMarkerImage(), { pixelRatio: 2 });
     map.addLayer({
@@ -467,13 +480,8 @@ export default function App() {
       const feature = map.queryRenderedFeatures(event.point, {
         layers: [...interactiveLayers, "houses-fill"],
       })[0];
-      if (feature?.layer.id === "gate-markers") {
-        if (!session.current) {
-          map.easeTo({ center: feature.geometry.coordinates.slice(0, 2), zoom: Math.max(17, map.getZoom()) });
-        }
-        return;
-      }
-      if (feature) selectHouse(housesById.current.get(feature.id));
+      if (!feature) return;
+      selectPlace(placesById.get(feature.id));
     });
 
     map.addSource("selected-house-point", {
@@ -544,62 +552,57 @@ export default function App() {
     });
 
     setMapReady(true);
-    const firstRing = features[0].geometry.coordinates[0];
-    const bounds = features.reduce((result, feature) => {
-      feature.geometry.coordinates[0].forEach((coordinate) =>
-        result.extend(coordinate)
-      );
-      return result;
-    }, new maplibregl.LngLatBounds(firstRing[0], firstRing[0]));
-
-    map.fitBounds(bounds, {
-      padding: 80,
-      maxZoom: 16.2,
-      pitch: 55,
-      duration: 800,
-    });
+    fitPlaces(map, places);
 
     const [zoom, lat, lng, bearing, pitch] = initialHashRef.current
       .replace(/^#/, "")
       .split("/")
       .map(Number);
     if ([zoom, lat, lng, bearing, pitch].every(Number.isFinite)) {
-      const houseAtUrl = features.find((feature) =>
+      const placeAtUrl = points.find(({ geometry }) => {
+        const [x, y] = geometry.coordinates;
+        return x.toFixed(6) === lng.toFixed(6) && y.toFixed(6) === lat.toFixed(6);
+      }) ?? features.find((feature) =>
         pointInPolygon(lng, lat, feature.geometry.coordinates[0])
       );
-      if (houseAtUrl) map.once("idle", () => !routeModeRef.current && !locationRequest.current && selectHouse(houseAtUrl));
+      if (placeAtUrl) map.once("idle", () => !routeModeRef.current && !locationRequest.current && selectPlace(placeAtUrl));
     }
   }
 
-  function selectHouse(feature) {
+  function selectPlace(feature) {
     cancelLocation();
-    if (session.current) return;
+    if (session.current || !feature) return;
     if (routeModeRef.current === "route-active") clearSelection();
     const map = mapRef.current;
-    if (!map || !feature) return;
+    if (!map) return;
 
-    const houseId = feature.id;
+    const isPoint = feature.geometry.type === "Point";
+    const placeId = feature.id;
 
-    if (selectedIdRef.current !== null && selectedIdRef.current !== houseId) {
+    if (selectedIdRef.current !== null && selectedIdRef.current !== placeId) {
       map.setFeatureState(
         { source: "houses", id: selectedIdRef.current },
         { selected: false }
       );
     }
 
-    selectedIdRef.current = houseId;
-    map.setFeatureState(
-      { source: "houses", id: houseId },
-      { selected: true }
-    );
+    selectedIdRef.current = isPoint ? null : placeId;
+    if (!isPoint) {
+      map.setFeatureState({ source: "houses", id: placeId }, { selected: true });
+    }
 
     if (!routeOriginRef.current) {
       const currentCenter = map.getCenter();
       routeOriginRef.current = { lng: currentCenter.lng, lat: currentCenter.lat };
     }
 
-    const bounds = polygonBounds(feature);
-    if (bounds) {
+    const bounds = isPoint ? null : polygonBounds(feature);
+    const center = isPoint
+      ? { lng: feature.geometry.coordinates[0], lat: feature.geometry.coordinates[1] }
+      : bounds?.getCenter();
+    if (isPoint) {
+      map.easeTo({ center, zoom: Math.max(17, map.getZoom()) });
+    } else if (bounds) {
       map.fitBounds(bounds, {
         padding: 140,
         maxZoom: 18,
@@ -608,13 +611,13 @@ export default function App() {
       });
     }
 
-    const area = polygonArea(feature);
-    const center = bounds?.getCenter();
+    const area = isPoint ? null : polygonArea(feature);
     const lng = Number.isFinite(center?.lng) ? center.lng : null;
     const lat = Number.isFinite(center?.lat) ? center.lat : null;
 
     const house = {
-      id: houseId,
+      id: placeId,
+      infoTitle: feature.properties.infoTitle ?? "Thông tin thửa nhà",
       name: feature.properties.label,
       number: feature.properties.number,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
@@ -629,7 +632,7 @@ export default function App() {
       const origin = routeOriginRef.current;
       map.getSource("selected-house-point")?.setData({
         type: "FeatureCollection",
-        features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: houseId } }],
+        features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: placeId } }],
       });
       setRouteDestination(house);
       setSelectedHouse(house);
@@ -645,7 +648,7 @@ export default function App() {
       const destination = routeDestinationRef.current;
       map.getSource("route-origin")?.setData({
         type: "FeatureCollection",
-        features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: houseId } }],
+        features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: placeId } }],
       });
       setRouteOrigin(house);
       setSelectedHouse(house);
@@ -660,29 +663,28 @@ export default function App() {
 
     map.getSource("selected-house-point")?.setData({
       type: "FeatureCollection",
-      features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: houseId } }],
+      features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { id: placeId } }],
     });
     setSelectedHouse(house);
   }
 
   function focusSearchResult(feature) {
-    setSearch(feature.properties.label);
-    selectHouse(feature);
+    setSearch("");
+    selectPlace(feature);
   }
 
   function resetMap() {
     clearSelection();
-    if (!mapRef.current || !houses.length) return;
+    if (mapRef.current && places.length) fitPlaces(mapRef.current, places);
+  }
 
-    const firstRing = houses[0].geometry.coordinates[0];
-    const bounds = houses.reduce((result, feature) => {
-      feature.geometry.coordinates[0].forEach((coordinate) =>
-        result.extend(coordinate)
-      );
-      return result;
-    }, new maplibregl.LngLatBounds(firstRing[0], firstRing[0]));
-
-    mapRef.current.fitBounds(bounds, {
+  function fitPlaces(map, places) {
+    const bounds = new maplibregl.LngLatBounds();
+    for (const { geometry } of places) {
+      if (geometry.type === "Point") bounds.extend(geometry.coordinates.slice(0, 2));
+      else geometry.coordinates[0].forEach(coord => bounds.extend(coord));
+    }
+    map.fitBounds(bounds, {
       padding: 80,
       maxZoom: 16.2,
       pitch: 55,
@@ -1050,10 +1052,10 @@ export default function App() {
             </div>
           )}
           {selectedHouse.id !== "gps" && <div className="house-panel-body">
-            <p>Thông tin thửa nhà</p>
+            <p>{selectedHouse.infoTitle}</p>
             <div className="house-meta">
               {selectedHouse.number && <span>Mã: <strong>{selectedHouse.number}</strong></span>}
-              <span>{selectedHouse.area || "Diện tích chưa xác định"}</span>
+              {selectedHouse.area && <span>{selectedHouse.area}</span>}
               <span className="house-coordinates">Tọa độ: {selectedHouse.coordinates}</span>
             </div>
             <HouseQr key={selectedHouse.id} house={selectedHouse} mapRef={mapRef} />
