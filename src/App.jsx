@@ -223,7 +223,7 @@ export default function App() {
 
     async function loadPlaces() {
       async function loadFile(file) {
-        const response = await fetch(`./data/${encodeURIComponent(file)}`);
+        const response = await fetch(`./data/${encodeURIComponent(file)}?v=${__BUILD_VERSION__}`);
         if (!response.ok) throw new Error(`Không thể tải ${file}`);
         return response.json();
       }
