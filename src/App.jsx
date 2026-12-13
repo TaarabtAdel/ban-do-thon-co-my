@@ -257,11 +257,6 @@ export default function App() {
       className: "house-popup",
     });
 
-    map.addControl(
-      new maplibregl.NavigationControl({ visualizePitch: true }),
-      "bottom-right"
-    );
-
     map.on("mouseenter", "houses-fill", () => {
       map.getCanvas().style.cursor = "pointer";
     });
@@ -1017,32 +1012,42 @@ export default function App() {
         </aside>
       )}
 
-      <button
-        className="locate-button current-location"
-        type="button"
-        disabled={!mapReady || locating}
-        aria-busy={locating}
-        aria-label="Lấy vị trí hiện tại"
-        title="Lấy vị trí hiện tại"
-        onClick={locateUser}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" fill="currentColor" />
-          <circle cx="12" cy="12" r="8" />
-          <path d="M12 1v4M12 19v4M1 12h4M19 12h4" />
-        </svg>
-      </button>
-      <button
-        className="locate-button"
-        type="button"
-        aria-label="Về trung tâm bản đồ"
-        title="Về trung tâm"
-        onClick={resetMap}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z" />
-        </svg>
-      </button>
+      <div className="map-controls" role="group" aria-label="Điều khiển bản đồ">
+        <button
+          className="locate-button current-location"
+          type="button"
+          disabled={!mapReady || locating}
+          aria-busy={locating}
+          aria-label="Vị trí hiện tại"
+          title="Lấy vị trí hiện tại"
+          onClick={locateUser}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" fill="currentColor" />
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 1v4M12 19v4M1 12h4M19 12h4" />
+          </svg>
+          {locating ? "Đang tìm…" : "Vị trí"}
+        </button>
+        <button
+          className="locate-button"
+          type="button"
+          aria-label="Về trung tâm bản đồ"
+          title="Về trung tâm"
+          onClick={resetMap}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z" />
+          </svg>
+          Trung tâm
+        </button>
+        <button type="button" title="Thu nhỏ" aria-label="Thu nhỏ" onClick={() => mapRef.current?.zoomOut()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+        </button>
+        <button type="button" title="Phóng to" aria-label="Phóng to" onClick={() => mapRef.current?.zoomIn()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+        </button>
+      </div>
     </main>
   );
 }

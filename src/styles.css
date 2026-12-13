@@ -373,36 +373,44 @@ html, body, #root {
   font-size: 13px;
 }
 
-.locate-button {
+.map-controls {
   position: absolute;
   z-index: 20;
   right: 18px;
-  bottom: 164px;
-  width: 44px;
+  bottom: calc(42px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(2, 58px);
+  gap: 8px;
+}
+
+.map-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   height: 44px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 22px;
   background: #26384d;
-  box-shadow: 0 6px 16px rgba(38,56,77,.24);
+  box-shadow: 0 3px 10px rgba(38,56,77,.22);
   color: white;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  display: grid;
-  place-items: center;
 }
 
-.locate-button svg {
-  width: 23px;
-  height: 23px;
+.map-controls button:active { transform: scale(.96); }
+.map-controls .locate-button { grid-column: 1 / -1; }
+.map-controls .current-location { background: #1664cc; }
+.map-controls svg {
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
-}
-
-.maplibregl-ctrl-group {
-  border: 0;
-  border-radius: 10px;
-  box-shadow: 0 4px 14px rgba(43,58,74,.12);
-  overflow: hidden;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .house-popup .maplibregl-popup-content {
@@ -424,7 +432,8 @@ html, body, #root {
   .route-error,
   .route-loading { padding-left: 20px; padding-right: 20px; }
   .house-panel-body { padding: 12px 20px 24px; }
-  .locate-button { right: 12px; }
+  .map-controls { right: 12px; }
+  .house-panel ~ .map-controls { bottom: calc(48dvh + 10px); }
 }
 
 .gps-start, .gps-panel {
@@ -459,7 +468,7 @@ html, body, #root {
 .gps-panel div { display: flex; gap: 8px; }
 .gps-panel button { flex: 1; font-size: 14px; }
 .gps-panel button:last-child { background: #ab3535; }
-.map-shell:has(.gps-panel) :is(.search-wrap,.locate-button) { display: none; }
+.map-shell:has(.gps-panel) :is(.search-wrap,.map-controls) { display: none; }
 .gps-dot {
   width: 22px;
   height: 22px;
@@ -469,7 +478,6 @@ html, body, #root {
   box-shadow: 0 0 0 10px #1677ff33, 0 2px 6px #0005;
 }
 
-.current-location { bottom: 218px; background: #1664cc; }
 .current-location:disabled { opacity: .6; cursor: wait; }
 .current-location[aria-busy="true"] svg {
   animation: locating 1s ease-in-out infinite alternate;
