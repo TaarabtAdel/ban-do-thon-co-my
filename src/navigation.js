@@ -1,4 +1,6 @@
-﻿export async function fetchRoute(origin, destination, signal) {
+﻿import { permissionMessage } from "./location.js";
+
+export async function fetchRoute(origin, destination, signal) {
   const points = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
   const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${points}?steps=true&geometries=geojson&overview=full`, { signal });
   if (!response.ok) throw new Error("Không thể lấy tuyến đường");
@@ -85,7 +87,7 @@ export function navigate(destination, format, update, move, draw) {
   async function fix({ coords, timestamp }) {
     if (stopped) return;
     if (coords.accuracy > 40 || Date.now() - timestamp > 15000) {
-      pause("GPS chưa chính xác. Đang chờ tín hiệu tốt hơn…");
+      pause("Đang chờ GPS chính xác hơn. Hãy bật Vị trí chính xác và ra nơi thoáng.");
       return;
     }
     clearTimeout(timeout);
@@ -151,9 +153,9 @@ export function navigate(destination, format, update, move, draw) {
     say("Bắt đầu dẫn đường");
     watch = navigator.geolocation.watchPosition(fix, error => {
       if (stopped) return;
-      if (error.code === 1) finish("Hãy cho phép truy cập vị trí rồi thử lại.");
+      if (error.code === 1) finish(permissionMessage);
       else pause("Chưa có tín hiệu GPS. Đang chờ vị trí…");
-    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 });
+    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
   }
   return { stop, toggle() {
     muted = !muted;

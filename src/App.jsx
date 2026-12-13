@@ -1,3 +1,4 @@
+import { requestPosition } from "./location.js";
 import { fetchRoute, navigate } from "./navigation.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
@@ -204,7 +205,7 @@ export default function App() {
     async function loadHouses() {
       const collections = await Promise.all(
         HOUSE_FILES.map((file) =>
-          fetch(`/data/${encodeURIComponent(file)}`).then((response) => {
+          fetch(`./data/${encodeURIComponent(file)}`).then((response) => {
             if (!response.ok) throw new Error(`Không thể tải ${file}`);
             return response.json();
           })
@@ -233,7 +234,7 @@ export default function App() {
   useEffect(() => {
     if (!mapContainer.current || mapRef.current) return;
 
-    maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
+    maplibregl.setWorkerUrl("./maplibre-gl-worker.mjs");
 
     const map = new maplibregl.Map({
       container: mapContainer.current,
@@ -713,11 +714,12 @@ export default function App() {
     const request = Symbol();
     locationRequest.current = request;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords: { longitude: lng, latitude: lat } }) => {
-        if (locationRequest.current !== request) return;
+    requestPosition(
+      navigator.geolocation,
+      ({ coords: { longitude: lng, latitude: lat, accuracy } }) => {
         const origin = {
           id: "gps",
+          accuracy: Math.ceil(accuracy),
           name: "Vị trí hiện tại",
           lng, lat,
           coordinates: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
@@ -734,14 +736,11 @@ export default function App() {
           offset: clientWidth <= 600 ? [0, -clientHeight * 0.2] : [215, 0],
         });
       },
-      (error) => {
-        if (locationRequest.current !== request) return;
+      message => {
         cancelLocation();
-        window.alert(error.code === 1
-          ? "Hãy cho phép trình duyệt truy cập vị trí rồi thử lại."
-          : "Không lấy được vị trí hiện tại. Hãy kiểm tra GPS rồi thử lại.");
+        window.alert(message);
       },
-      { enableHighAccuracy: true, timeout: 15000 }
+      () => locationRequest.current === request
     );
   }
 
@@ -893,7 +892,9 @@ export default function App() {
             <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
             <h2>{selectedHouse.name}</h2>
             {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Triệu Phong, tỉnh Quảng Trị</p>}
-            <p>Tọa độ: {selectedHouse.coordinates}</p>
+            {selectedHouse.id === "gps" && (
+              <p>Tọa độ: {selectedHouse.coordinates}<br />Độ chính xác: khoảng {selectedHouse.accuracy} m</p>
+            )}
           </div>
           {routeMode && (
             <div className="route-point-fields">
@@ -942,12 +943,6 @@ export default function App() {
               Đến đây
             </button>
           </div>}
-          {routeMode !== "select-destination" && (
-            <div className="gps-start">
-              <button onClick={() => startNavigation(routeDestination || selectedHouse)}>Bắt đầu dẫn đường</button>
-              <small>Từ GPS đến {(routeDestination || selectedHouse).name}. Tọa độ được gửi đến OSRM để tính tuyến.</small>
-            </div>
-          )}
           {routeInfo && (
             <div className="route-panel">
               {routeInfo.error ? (
@@ -975,11 +970,18 @@ export default function App() {
             </div>
           )}
           {isRouting && !routeInfo && <div className="route-loading">Đang tính tuyến đường...</div>}
+          {routeMode !== "select-destination" && (
+            <div className="gps-start">
+              <button onClick={() => startNavigation(routeDestination || selectedHouse)}>Bắt đầu dẫn đường</button>
+              <small>Từ GPS đến {(routeDestination || selectedHouse).name}. Tọa độ được gửi đến OSRM để tính tuyến.</small>
+            </div>
+          )}
           {selectedHouse.id !== "gps" && <div className="house-panel-body">
             <p>Thông tin thửa nhà</p>
             <div className="house-meta">
               <span>Mã: <strong>{selectedHouse.id}</strong></span>
               <span>{selectedHouse.area || "Diện tích chưa xác định"}</span>
+              <span className="house-coordinates">Tọa độ: {selectedHouse.coordinates}</span>
             </div>
           </div>}
         </aside>
