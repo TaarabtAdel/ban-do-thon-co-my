@@ -2,6 +2,7 @@ import HouseQr, { mapHash } from "./HouseQr.jsx";
 import { labelLayout, withHouseLabel } from "./houseLabels.js";
 import { requestPosition } from "./location.js";
 import { fetchRoute, navigate } from "./navigation.js";
+import { normalize, residents, unlocated } from "./households.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 
@@ -207,15 +208,15 @@ export default function App() {
   const [routeDestination, setRouteDestination] = useState(null);
 
   const searchResults = useMemo(() => {
-    const value = search.trim().toLowerCase();
+    const value = normalize(search);
     if (!value) return [];
 
-    return places
-      .filter((feature) =>
-        feature.properties.label.toLowerCase().includes(value) ||
-        (feature.properties.number && `nhà số ${feature.properties.number}`.includes(value))
-      )
-      .slice(0, 12);
+    const matches = places.filter(({ properties: { label, number } }) =>
+      normalize(label).includes(value) ||
+      (number && (`nha so ${number}`.includes(value) ||
+        residents.get(Number(number))?.some(item => normalize(item).includes(value))))
+    );
+    return matches.concat(unlocated.filter(label => normalize(label).includes(value)));
   }, [places, search]);
 
   useEffect(() => {
@@ -912,12 +913,12 @@ export default function App() {
           onChange={(event) => setSearch(event.target.value)}
           type="search"
           onKeyDown={(event) => {
-            if (event.key === "Enter" && searchResults.length > 0) {
+            if (event.key === "Enter" && searchResults.length > 0 && typeof searchResults[0] !== "string") {
               event.preventDefault();
               focusSearchResult(searchResults[0]);
             }
           }}
-          placeholder="Tìm số nhà hoặc địa điểm"
+          placeholder="Tìm tên hộ, số nhà hoặc địa điểm"
           aria-label="Tìm kiếm địa điểm"
         />
         {search && (
@@ -932,15 +933,22 @@ export default function App() {
         )}
         {searchResults.length > 0 && (
           <ul className="search-results">
-            {searchResults.map((feature) => (
-              <li key={feature.id}>
+            {searchResults.map((feature, index) => typeof feature === "string" ? (
+              <li key={feature}>
+                <button type="button" disabled>
+                  <strong>{feature}</strong>
+                  <span>Chưa xác định vị trí</span>
+                </button>
+              </li>
+            ) : (
+              <li key={`${feature.id}-${index}`}>
                 <button
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => focusSearchResult(feature)}
                 >
                   <strong>{feature.properties.label}</strong>
-                  <span>{feature.properties.HouseNumber && `Nhà số ${feature.properties.number} · `}Thôn Cổ Mỹ</span>
+                  <span>{feature.properties.HouseNumber && `Nhà số ${feature.properties.number} · `}{residents.get(Number(feature.properties.number))?.join(" / ") || "Thôn Cổ Mỹ"}</span>
                 </button>
               </li>
             ))}
@@ -967,6 +975,7 @@ export default function App() {
           <div className="house-panel-header">
             <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
             <h2>{selectedHouse.name}</h2>
+            {residents.get(Number(selectedHouse.number))?.map(label => <p key={label}>{label}</p>)}
             {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Cửa Tùng, tỉnh Quảng Trị</p>}
             {selectedHouse.id === "gps" && (
               <p>Tọa độ: {selectedHouse.coordinates}<br />Độ chính xác: khoảng {selectedHouse.accuracy} m</p>
