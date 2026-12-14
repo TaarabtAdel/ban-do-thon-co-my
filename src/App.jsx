@@ -2,7 +2,7 @@ import HouseQr, { mapHash } from "./HouseQr.jsx";
 import { labelLayout, withHouseLabel } from "./houseLabels.js";
 import { requestPosition } from "./location.js";
 import { fetchRoute, navigate } from "./navigation.js";
-import { normalize, residents, unlocated } from "./households.js";
+import { normalize, unlocated } from "./households.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 
@@ -20,6 +20,28 @@ const HOUSE_FILES = [
   "Layer 300-400.geojson",
   "Layer 400-500.geojson",
 ];
+
+function createRouteArrowImage() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 40;
+  canvas.height = 32;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(2, 2);
+  // MapLibre rotates this right-facing arrow along the route.
+  ctx.beginPath();
+  ctx.moveTo(2, 2);
+  ctx.lineTo(18, 8);
+  ctx.lineTo(2, 14);
+  ctx.lineTo(5, 8);
+  ctx.closePath();
+  ctx.fillStyle = "#fff";
+  ctx.fill();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#125bb5";
+  ctx.stroke();
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
 
 function createHouseMarkerImage() {
   const size = 64;
@@ -211,10 +233,8 @@ export default function App() {
     const value = normalize(search);
     if (!value) return [];
 
-    const matches = places.filter(({ properties: { label, number } }) =>
-      normalize(label).includes(value) ||
-      (number && (`nha so ${number}`.includes(value) ||
-        residents.get(Number(number))?.some(item => normalize(item).includes(value))))
+    const matches = places.filter(({ properties: { label, detail } }) =>
+      normalize(label).includes(value) || (detail && normalize(detail).includes(value))
     );
     return matches.concat(unlocated.filter(label => normalize(label).includes(value)));
   }, [places, search]);
@@ -512,6 +532,23 @@ export default function App() {
       paint: { "line-color": "#1976d2", "line-width": 6, "line-opacity": 0.96 },
     });
 
+    map.addImage("route-arrow", createRouteArrowImage(), { pixelRatio: 2 });
+    map.addLayer({
+      id: "route-arrows",
+      type: "symbol",
+      source: "route",
+      layout: {
+        "symbol-placement": "line",
+        "symbol-spacing": 90,
+        "icon-image": "route-arrow",
+        "icon-rotation-alignment": "map",
+        "icon-pitch-alignment": "map",
+        "icon-keep-upright": false,
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
+    });
+
     map.addSource("route-origin", {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
@@ -621,7 +658,7 @@ export default function App() {
       id: placeId,
       infoTitle: feature.properties.infoTitle ?? "Thông tin thửa nhà",
       name: feature.properties.label,
-      number: feature.properties.number,
+      detail: feature.properties.detail,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
       lng,
       lat,
@@ -948,7 +985,7 @@ export default function App() {
                   onClick={() => focusSearchResult(feature)}
                 >
                   <strong>{feature.properties.label}</strong>
-                  <span>{feature.properties.HouseNumber && `Nhà số ${feature.properties.number} · `}{residents.get(Number(feature.properties.number))?.join(" / ") || "Thôn Cổ Mỹ"}</span>
+                  <span>{feature.properties.detail || "Thôn Cổ Mỹ"}</span>
                 </button>
               </li>
             ))}
@@ -975,7 +1012,7 @@ export default function App() {
           <div className="house-panel-header">
             <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
             <h2>{selectedHouse.name}</h2>
-            {residents.get(Number(selectedHouse.number))?.map(label => <p key={label}>{label}</p>)}
+            {selectedHouse.detail && <p>{selectedHouse.detail}</p>}
             {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Cửa Tùng, tỉnh Quảng Trị</p>}
             {selectedHouse.id === "gps" && (
               <p>Tọa độ: {selectedHouse.coordinates}<br />Độ chính xác: khoảng {selectedHouse.accuracy} m</p>
@@ -1064,7 +1101,6 @@ export default function App() {
           {selectedHouse.id !== "gps" && <div className="house-panel-body">
             <p>{selectedHouse.infoTitle}</p>
             <div className="house-meta">
-              {selectedHouse.number && <span>Mã: <strong>{selectedHouse.number}</strong></span>}
               {selectedHouse.area && <span>{selectedHouse.area}</span>}
               <span className="house-coordinates">Tọa độ: {selectedHouse.coordinates}</span>
             </div>
