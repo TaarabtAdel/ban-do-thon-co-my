@@ -658,6 +658,7 @@ export default function App() {
       id: placeId,
       infoTitle: feature.properties.infoTitle ?? "Thông tin thửa nhà",
       name: feature.properties.label,
+      number: isPoint ? null : feature.properties.number || "Chưa xác định",
       detail: feature.properties.detail,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
       lng,
@@ -1101,6 +1102,7 @@ export default function App() {
           {selectedHouse.id !== "gps" && <div className="house-panel-body">
             <p>{selectedHouse.infoTitle}</p>
             <div className="house-meta">
+              {selectedHouse.number && <span>Số nhà: <strong>{selectedHouse.number}</strong></span>}
               {selectedHouse.area && <span>{selectedHouse.area}</span>}
               <span className="house-coordinates">Tọa độ: {selectedHouse.coordinates}</span>
             </div>
