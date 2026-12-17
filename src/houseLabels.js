@@ -11,17 +11,18 @@ export function withHouseLabel(feature, index) {
     ? `Hộ: ${household}`
     : resident || (number ? `Nhà số ${number}` : "Chưa xác định");
   const detail = household && resident ? resident.split(" · ").slice(1).join(" · ") : "";
+  const mapLabel = label.replace(/ · Tân An$/, "");
   return {
     ...feature,
     // Hai thửa có thể trùng tên. ID chỉ dùng trong phiên bản đồ hiện tại.
     id: index + 1,
-    properties: { ...feature.properties, label, number, detail, featured: featured === true },
+    properties: { ...feature.properties, label, mapLabel, number, detail, featured: featured === true },
   };
 }
 
 export const labelLayout = {
   "symbol-sort-key": ["case", ["get", "featured"], 0, 1],
-  "text-field": ["get", "label"],
+  "text-field": ["get", "mapLabel"],
   "text-size": ["interpolate", ["linear"], ["zoom"], 14, 12, 19, 15],
   "text-anchor": "bottom",
   "text-offset": [0, -1.2],
