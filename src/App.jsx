@@ -1012,7 +1012,7 @@ export default function App() {
           <button className="house-panel-close" type="button" aria-label="Đóng" onClick={clearSelection}>×</button>
           <div className="house-panel-header">
             <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
-            <h2>{selectedHouse.name}</h2>
+            <h2>{selectedHouse.name.split(" · ")[0]}</h2>
             {selectedHouse.detail && <p>{selectedHouse.detail}</p>}
             {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Cửa Tùng, tỉnh Quảng Trị</p>}
             {selectedHouse.id === "gps" && (
