@@ -524,3 +524,4 @@ html, body, #root {
   cursor: pointer;
   font-weight: 600;
 }
+.map-controls .village-toggle[aria-pressed="true"] { background: #217548; box-shadow: inset 0 0 0 2px #fff, 0 3px 10px #26384d38; }

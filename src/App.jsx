@@ -1,3 +1,4 @@
+import { addVillage, setVillage } from "./village.js";
 import HouseQr, { mapHash } from "./HouseQr.jsx";
 import { labelLayout, withHouseLabel } from "./houseLabels.js";
 import { requestPosition } from "./location.js";
@@ -214,6 +215,7 @@ export default function App() {
   const popupRef = useRef(null);
   const selectedIdRef = useRef(null);
   const initialHashRef = useRef(location.hash);
+  const [village, showVillage] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const locationRequest = useRef(null);
@@ -500,7 +502,7 @@ export default function App() {
     });
     map.on("click", (event) => {
       const feature = map.queryRenderedFeatures(event.point, {
-        layers: [...interactiveLayers, "houses-fill"],
+        layers: [...interactiveLayers, ...(map.getLayer("models") ? ["models", "gardens"] : []), "houses-fill"],
       })[0];
       if (!feature) return;
       selectPlace(placesById.get(feature.id));
@@ -1112,6 +1114,28 @@ export default function App() {
       )}
 
       <div className="map-controls" role="group" aria-label="Điều khiển bản đồ">
+        <button type="button" className="locate-button village-toggle"
+          disabled={!mapReady} aria-pressed={village}
+          title="Bật hoặc tắt nhà và cây mô phỏng"
+          onClick={() => {
+            const map = mapRef.current;
+            if (!map.getLayer("models")) {
+              addVillage(map, places.filter(p => p.geometry.type === "Polygon"));
+            }
+            setVillage(map, !village);
+            showVillage(!village);
+            if (!village) {
+              const camera = { pitch: 58, duration: 900 };
+              if (map.getZoom() < 16) {
+                // Start the overview demo where many adjoining lots are visible.
+                camera.center = [107.095371, 17.017802];
+                camera.zoom = 18.7;
+              }
+              map.easeTo(camera);
+            }
+          }}>
+          3D mô phỏng
+        </button>
         <button
           className="locate-button current-location"
           type="button"
