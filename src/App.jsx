@@ -215,7 +215,7 @@ export default function App() {
   const popupRef = useRef(null);
   const selectedIdRef = useRef(null);
   const initialHashRef = useRef(location.hash);
-  const [village, showVillage] = useState(false);
+  const [village, showVillage] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const locationRequest = useRef(null);
@@ -592,6 +592,8 @@ export default function App() {
       },
     });
 
+    addVillage(map, features);
+    setVillage(map, true);
     setMapReady(true);
     fitPlaces(map, places);
 
@@ -1119,9 +1121,6 @@ export default function App() {
           title="Bật hoặc tắt nhà và cây mô phỏng"
           onClick={() => {
             const map = mapRef.current;
-            if (!map.getLayer("models")) {
-              addVillage(map, places.filter(p => p.geometry.type === "Polygon"));
-            }
             setVillage(map, !village);
             showVillage(!village);
             if (!village) {
@@ -1134,7 +1133,7 @@ export default function App() {
               map.easeTo(camera);
             }
           }}>
-          3D mô phỏng
+          3D Mô Phỏng
         </button>
         <button
           className="locate-button current-location"
