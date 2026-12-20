@@ -1,16 +1,33 @@
-import { residents } from "./households.js";
+export function applyParcels(features, parcels) {
+  if (!parcels.length) return features;
+  const byNumber = new Map(features.map(feature => {
+    const { HouseNumber, Name } = feature.properties;
+    return [String(HouseNumber ?? Name), feature];
+  }));
+  for (const { number, points } of parcels) {
+    const source = byNumber.get(number) ?? {
+      type: "Feature", properties: { HouseNumber: number, Name: number },
+    };
+    byNumber.set(number, {
+      ...source,
+      geometry: { type: "Polygon", coordinates: [[...points, points[0]]] },
+    });
+  }
+  return [...byNumber.values()];
+}
 
-export function withHouseLabel(feature, index) {
+export function withHouseLabel(feature, index, { residents, managed }) {
   const { Name, HouseNumber, featured, standaloneLabel, approximate } = feature.properties;
   const name = String(Name ?? "").trim();
   const numericName = /^\d+(?:\.\d+)?$/.test(name) ? name.replace(/\.0+$/, "") : "";
   const number = String(HouseNumber ?? numericName);
-  const household = numericName ? "" : name.replace(/^Hộ\s*:\s*/i, "");
-  const resident = residents.get(Number(number))?.[0];
+  const household = numericName || (managed && !standaloneLabel) ? "" : name.replace(/^Hộ\s*:\s*/i, "");
+  const [resident, ...others] = residents.get(number) ?? [];
   const label = household
     ? (standaloneLabel ? household : `Hộ: ${household}`)
     : resident || (number ? `Nhà số ${number}` : "Chưa xác định");
   const detail = [
+    ...others,
     household && resident && resident.split(" · ").slice(1).join(" · "),
     approximate && "Ranh giới ước lượng",
   ].filter(Boolean).join(" · ");

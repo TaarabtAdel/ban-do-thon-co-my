@@ -109,7 +109,7 @@ export function villageGeometry(lots) {
 
 const palettes = new WeakMap();
 
-export function addVillage(map, lots) {
+export function addVillage(map, lots, lines = "./data/co-my-lines.geojson") {
   const colors = {
     Background: "#cedca6",
     Residential: "#d6d9b2",
@@ -135,7 +135,7 @@ export function addVillage(map, lots) {
   });
   map.addSource("village-lines", {
     type: "geojson",
-    data: "./data/co-my-lines.geojson",
+    data: lines,
   });
   map.addLayer(
     {

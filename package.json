@@ -4,8 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "admin:map": "node build-admin-map.mjs",
+    "postinstall": "npm run admin:map",
+    "predev": "npm run admin:map",
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run admin:map && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
