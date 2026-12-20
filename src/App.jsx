@@ -235,6 +235,13 @@ export default function App() {
     const value = normalize(search);
     if (!value) return [];
 
+    const houseNumber = value.match(/^(?:nha so |so |nha )?(\d+(?:\.\d*)?)$/)?.[1];
+    if (houseNumber) {
+      const exact = places.filter(({ properties }) => properties.number === houseNumber);
+      if (exact.length) return exact;
+      return places.filter(({ properties }) => properties.number?.startsWith(houseNumber));
+    }
+
     const matches = places.filter(({ properties: { label, detail } }) =>
       normalize(label).includes(value) || (detail && normalize(detail).includes(value))
     );
@@ -990,7 +997,10 @@ export default function App() {
                   onClick={() => focusSearchResult(feature)}
                 >
                   <strong>{feature.properties.label}</strong>
-                  <span>{feature.properties.detail || "Thôn Cổ Mỹ"}</span>
+                  <span>
+                    {feature.properties.number && `Số nhà ${feature.properties.number} · `}
+                    {feature.properties.detail || "Thôn Cổ Mỹ"}
+                  </span>
                 </button>
               </li>
             ))}
