@@ -1,16 +1,19 @@
 import { residents } from "./households.js";
 
 export function withHouseLabel(feature, index) {
-  const { Name, HouseNumber, featured } = feature.properties;
+  const { Name, HouseNumber, featured, standaloneLabel, approximate } = feature.properties;
   const name = String(Name ?? "").trim();
   const numericName = /^\d+(?:\.\d+)?$/.test(name) ? name.replace(/\.0+$/, "") : "";
   const number = String(HouseNumber ?? numericName);
   const household = numericName ? "" : name.replace(/^Hộ\s*:\s*/i, "");
   const resident = residents.get(Number(number))?.[0];
   const label = household
-    ? `Hộ: ${household}`
+    ? (standaloneLabel ? household : `Hộ: ${household}`)
     : resident || (number ? `Nhà số ${number}` : "Chưa xác định");
-  const detail = household && resident ? resident.split(" · ").slice(1).join(" · ") : "";
+  const detail = [
+    household && resident && resident.split(" · ").slice(1).join(" · "),
+    approximate && "Ranh giới ước lượng",
+  ].filter(Boolean).join(" · ");
   const mapLabel = label.replace(/ · Tân An$/, "");
   return {
     ...feature,
