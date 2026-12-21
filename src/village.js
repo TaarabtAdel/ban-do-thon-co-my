@@ -39,7 +39,7 @@ export function villageGeometry(lots) {
       ys = lot.map((p) => p[1]);
     const w = Math.max(...xs) - Math.min(...xs),
       h = Math.max(...ys) - Math.min(...ys);
-    const cx = Math.min(...xs) + w / 2,
+    let cx = Math.min(...xs) + w / 2,
       cy = Math.min(...ys) + h / 2;
     function add(points, color, base, top, offset = 0) {
       const path = points.map(([x, y]) => [
@@ -62,7 +62,24 @@ export function villageGeometry(lots) {
     ];
     let a = Math.min(8, w * 0.32),
       b = Math.min(5, h * 0.27);
-    while (Math.min(a, b) > 1 && !rect(a, b).every((p) => inside(lot, p))) {
+    // A concave parcel may have too little room at its bounding-box center.
+    // Try nearby centers before shrinking the roof further.
+    const centerX = cx, centerY = cy;
+    const fits = () => rect(a, b).every(([x, y]) =>
+      inside(lot, [x, y]) && inside(lot, [cx, y]) && inside(lot, [x, cy])
+    ) && inside(lot, [cx, cy]);
+    while (Math.min(a, b) >= 1.1) {
+      cx = centerX;
+      cy = centerY;
+      if (fits()) break;
+      if (lot.length > 5) {
+        const offsets = [0, -0.125, 0.125, -0.25, 0.25];
+        if (offsets.some(dx => offsets.some(dy => {
+          cx = centerX + dx * w;
+          cy = centerY + dy * h;
+          return fits();
+        }))) break;
+      }
       a *= 0.88;
       b *= 0.88;
     }
