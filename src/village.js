@@ -16,7 +16,8 @@ function inside(ring, [x, y]) {
 
 export function villageGeometry(lots) {
   const features = [];
-  for (const { id, geometry } of lots) {
+  for (const { id, geometry, properties } of lots) {
+    if (properties?.skipBuilding) continue;
     const [ring] = geometry.coordinates;
     const [lng, lat] = ring[0];
     const local = ring.map(([x, y]) => [(x - lng) * east, (y - lat) * north]);
