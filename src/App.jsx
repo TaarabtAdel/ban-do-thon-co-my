@@ -1,3 +1,4 @@
+import { pitch as footballPitch, addPitch } from "./pitch.js";
 import { MAP_STYLE, polygonBounds, addPlaceLayersToMap } from "./placeLayers.js";
 import { addVillage, setVillage } from "./village.js";
 import HouseQr, { mapHash } from "./HouseQr.jsx";
@@ -182,7 +183,7 @@ export default function App() {
           id: features.length + index + 1,
           properties: { ...feature.properties, label: String(feature.properties.Name || "Chưa xác định"), infoTitle: "Thông tin cổng chào" },
         }));
-      setPlaces([...features, ...points]);
+      setPlaces([...features, ...points, footballPitch]);
     }
 
     loadPlaces().catch((error) => console.error(error));
@@ -261,12 +262,13 @@ export default function App() {
   }, [places]);
 
   function addPlaceLayers(map, places) {
-    const features = places.filter(place => place.geometry.type === "Polygon");
+    const features = places.filter(place => place !== footballPitch && place.geometry.type === "Polygon");
     const points = places.filter(place => place.geometry.type === "Point");
     const placesById = new Map(places.map(place => [place.id, place]));
     if (!addPlaceLayersToMap(map, features, points)) return;
 
-    const interactiveLayers = ["gate-markers", "house-labels", "houses-markers"];
+    addPitch(map);
+    const interactiveLayers = ["pitch", "pitch-label", "gate-markers", "house-labels", "houses-markers"];
     map.on("mouseenter", interactiveLayers, () => {
       map.getCanvas().style.cursor = "pointer";
     });
@@ -378,7 +380,7 @@ export default function App() {
       const placeAtUrl = points.find(({ geometry }) => {
         const [x, y] = geometry.coordinates;
         return x.toFixed(6) === lng.toFixed(6) && y.toFixed(6) === lat.toFixed(6);
-      }) ?? features.find((feature) =>
+      }) ?? [footballPitch, ...features].find((feature) =>
         pointInPolygon(lng, lat, feature.geometry.coordinates[0])
       );
       if (placeAtUrl) map.once("idle", () => !routeModeRef.current && !locationRequest.current && selectPlace(placeAtUrl));
@@ -402,8 +404,9 @@ export default function App() {
       );
     }
 
-    selectedIdRef.current = isPoint ? null : placeId;
-    if (!isPoint) {
+    const isHouse = !isPoint && feature !== footballPitch;
+    selectedIdRef.current = isHouse ? placeId : null;
+    if (isHouse) {
       map.setFeatureState({ source: "houses", id: placeId }, { selected: true });
     }
 
@@ -435,7 +438,7 @@ export default function App() {
       id: placeId,
       infoTitle: feature.properties.infoTitle ?? "Thông tin thửa nhà",
       name: feature.properties.label,
-      number: isPoint ? null : feature.properties.number || "Chưa xác định",
+      number: isHouse ? feature.properties.number || "Chưa xác định" : null,
       detail: feature.properties.detail,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
       lng,
