@@ -14,7 +14,7 @@ export const pitch = {
 };
 
 // Nội suy các vạch minh họa theo hai cạnh dài của sân.
-function position(x, y) {
+function position(corners, x, y) {
   const [nw, sw, se, ne] = corners;
   return nw.map((_, i) =>
     (1 - x) * ((1 - y) * nw[i] + y * sw[i]) +
@@ -22,8 +22,9 @@ function position(x, y) {
   );
 }
 
-export function addPitch(map) {
-  map.addSource("pitch", { type: "geojson", data: pitch });
+export function addPitch(map, field) {
+  const features = field ? [pitch, field] : [pitch];
+  map.addSource("pitch", { type: "geojson", data: { type: "FeatureCollection", features } });
   map.addLayer({
     id: "pitch", source: "pitch", type: "fill",
     paint: { "fill-color": "#43985b", "fill-outline-color": "#236941" },
@@ -47,7 +48,12 @@ export function addPitch(map) {
     type: "geojson",
     data: {
       type: "MultiLineString",
-      coordinates: lines.map(line => line.map(([x, y]) => position(x, y))),
+      coordinates: features.flatMap(feature => {
+        const [a, b, c, d] = feature.geometry.coordinates[0];
+        // Sân 462.1 có cạnh đầu tiên là cạnh ngắn.
+        const frame = feature === pitch ? corners : [b, c, d, a];
+        return lines.map(line => line.map(([x, y]) => position(frame, x, y)));
+      }),
     },
   });
   map.addLayer({

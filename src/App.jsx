@@ -1,3 +1,4 @@
+import { addCemetery } from "./cemetery.js";
 import { pitch as footballPitch, addPitch } from "./pitch.js";
 import { MAP_STYLE, polygonBounds, addPlaceLayersToMap } from "./placeLayers.js";
 import { addVillage, setVillage } from "./village.js";
@@ -265,10 +266,17 @@ export default function App() {
     const features = places.filter(place => place !== footballPitch && place.geometry.type === "Polygon");
     const points = places.filter(place => place.geometry.type === "Point");
     const placesById = new Map(places.map(place => [place.id, place]));
-    if (!addPlaceLayersToMap(map, features, points)) return;
+    const field = features.find(f => f.properties.number === "462.1");
+    const cemetery = features.find(f => f.properties.number === "442.1");
+    const houses = features.filter(f => f !== field && f !== cemetery);
+    if (!addPlaceLayersToMap(map, houses, points)) return;
 
-    addPitch(map);
+    addPitch(map, field);
     const interactiveLayers = ["pitch", "pitch-label", "gate-markers", "house-labels", "houses-markers"];
+    if (cemetery) {
+      addCemetery(map, cemetery, pointInPolygon);
+      interactiveLayers.push("cemetery", "cemetery-label");
+    }
     map.on("mouseenter", interactiveLayers, () => {
       map.getCanvas().style.cursor = "pointer";
     });
@@ -367,7 +375,7 @@ export default function App() {
       },
     });
 
-    addVillage(map, features);
+    addVillage(map, houses);
     setVillage(map, true);
     setMapReady(true);
     fitPlaces(map, places);
@@ -404,7 +412,8 @@ export default function App() {
       );
     }
 
-    const isHouse = !isPoint && feature !== footballPitch;
+    const isLandmark = ["442.1", "462.1"].includes(feature.properties.number);
+    const isHouse = !isPoint && feature !== footballPitch && !isLandmark;
     selectedIdRef.current = isHouse ? placeId : null;
     if (isHouse) {
       map.setFeatureState({ source: "houses", id: placeId }, { selected: true });
@@ -438,7 +447,7 @@ export default function App() {
       id: placeId,
       infoTitle: feature.properties.infoTitle ?? "Thông tin thửa nhà",
       name: feature.properties.label,
-      number: isHouse ? feature.properties.number || "Chưa xác định" : null,
+      number: isHouse || isLandmark ? feature.properties.number || "Chưa xác định" : null,
       detail: feature.properties.detail,
       area: area ? `${Math.round(area).toLocaleString("vi-VN")} m²` : null,
       lng,
