@@ -36,13 +36,19 @@ class AdminController extends Controller
         $filter = (string) $request->string('location');
         $location = in_array($filter, ['mapped', 'missing'], true) ? $filter : '';
         $zones = $request->user()->map->households()->distinct()->orderBy('area')->pluck('area');
-        $query = $request->user()->map->households()->when($q !== '', function ($query) use ($q) {
-            $query->where(fn ($match) => $match->where('name', 'like', "%$q%")->orWhereJsonContains('numbers', $q));
-        })->when($zone !== '', fn ($query) => $query->where('area', $zone));
+        $query = $request->user()->map->households()->whereNull('parent_id')->with('additionalNumbers')
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($match) use ($q) {
+                    $match->where('name', 'like', "%$q%")->orWhere('number', $q)
+                        ->orWhere('properties->Name', 'like', "%$q%")
+                        ->orWhereHas('additionalNumbers', fn ($child) => $child->where(fn ($sub) =>
+                            $sub->where('number', $q)->orWhere('properties->Name', 'like', "%$q%")));
+                });
+            })->when($zone !== '', fn ($query) => $query->where('area', $zone));
         $total = (clone $query)->count();
-        $missing = (clone $query)->whereJsonLength('numbers', 0)->count();
+        $missing = (clone $query)->whereNull('number')->count();
         $rows = $query->when($location !== '', fn ($query) =>
-            $query->whereJsonLength('numbers', $location === 'mapped' ? '>' : '=', 0)
+            $query->whereNull('number', 'and', $location === 'mapped')
         )->latest('id')->paginate(20)->withQueryString();
         if ($rows->currentPage() > $rows->lastPage()) {
             return redirect($rows->url($rows->lastPage()));
@@ -59,14 +65,18 @@ class AdminController extends Controller
     public function edit(Household $household)
     {
         $residents = [];
-        foreach (auth()->user()->map->households()->orderBy('id')->get(['numbers', 'name', 'road', 'area']) as $row) {
-            foreach ($row->numbers as $number) {
-                $residents[$number] ??= implode(' · ', array_filter([
+        foreach (auth()->user()->map->households()->where('standalone', false)->whereNotNull('number')->get(['number', 'name', 'road', 'area']) as $row) {
+            $residents[$row->number] = implode(' · ', array_filter([
                     'Hộ: '.$row->name, $row->road ? 'Đường '.$row->road : null, $row->area,
                 ]));
-            }
         }
-        return view('household-form', ['item' => $household, 'parcels' => auth()->user()->map->parcels()->get(), 'residents' => $residents]);
+        $parcels = auth()->user()->map->parcels()->map(function ($plot) use ($household) {
+            if (in_array($plot['number'], $household->numbers ?? [], true)) {
+                $plot['landmark'] = false;
+            }
+            return $plot;
+        });
+        return view('household-form', ['item' => $household, 'parcels' => $parcels, 'residents' => $residents]);
     }
 
     public function save(Request $request, ?Household $household = null)
@@ -96,7 +106,18 @@ class AdminController extends Controller
 
         $map = $request->user()->map;
         DB::transaction(function () use ($map, $data, $household, $shapes) {
-            $existing = $map->parcels()->whereIn('number', $data['numbers'])->lockForUpdate()->get()->keyBy('number');
+            $map->newQuery()->lockForUpdate()->findOrFail($map->id);
+            $row = $household ? $map->households()->findOrFail($household->id) : $map->households()->make();
+            $other = $map->households()->where('standalone', false)
+                ->whereIn('number', array_diff($data['numbers'], $row->numbers))->first();
+            if ($other) {
+                throw ValidationException::withMessages(['numbers' => "Số nhà $other->number đã thuộc hộ $other->name."]);
+            }
+            $existing = $map->parcels()->keyBy('number');
+            $landmark = $row->standalone && $row->landmark;
+            if ($landmark && $row->numbers !== $data['numbers']) {
+                throw ValidationException::withMessages(['numbers' => 'Giữ nguyên số của địa điểm.']);
+            }
             foreach ($shapes as $shape) {
                 $number = $shape['number'];
                 if (!in_array($number, $data['numbers'], true) || !array_is_list($shape['points'])) {
@@ -104,27 +125,43 @@ class AdminController extends Controller
                 }
                 $points = array_map(fn ($xy) => [(float) $xy[0], (float) $xy[1]], $shape['points']);
                 Parcel::validateCorners($points);
-                $parcel = $existing->get($number) ?? $map->parcels()->make(['number' => $number]);
-                if ($parcel->landmark) {
+                $parcel = $existing->get($number) ?? ['number' => $number, 'landmark' => false, 'properties' => null];
+                if ($parcel['landmark'] && !in_array($number, $row->numbers ?? [], true)) {
                     throw ValidationException::withMessages(['numbers' => 'Không thể sửa địa điểm công cộng.']);
                 }
-                $parcel->points = $points;
-                $parcel->save();
+                $parcel['points'] = $points;
                 $existing->put($number, $parcel);
             }
             foreach ($data['numbers'] as $number) {
-                if (!$existing->has($number) || $existing[$number]->landmark) {
+                if (!$existing->has($number) || ($existing[$number]['landmark'] && !in_array($number, $row->numbers ?? [], true))) {
                     throw ValidationException::withMessages(['numbers.0' => "Hãy vẽ đủ 4 góc cho nhà số $number hoặc chọn số nhà dân đã có."]);
                 }
             }
-            ($household ?? $map->households()->make())->fill($data)->save();
+            if ($landmark) {
+                $plot = $existing[$row->numbers[0]];
+                $plot['properties']['Name'] = $data['name'];
+                unset($data['numbers']);
+                $row->update($data + $plot);
+                return;
+            }
+            Parcel::assign($map, $row, $data, $existing->all());
         });
-        return redirect()->route('households.index', $request->only('q', 'page', 'location', 'zone'))->with('status', 'Đã lưu hộ dân.');
+        return redirect()->route('households.index', $request->only('q', 'page', 'location', 'zone'))->with('status', 'Đã lưu thay đổi.');
     }
 
     public function destroy(Request $request, Household $household)
     {
-        $household->delete();
-        return redirect()->route('households.index', $request->only('q', 'page', 'location', 'zone'))->with('status', 'Đã xóa hộ dân.');
+        $map = $request->user()->map;
+        DB::transaction(function () use ($map, $household) {
+            $map->newQuery()->lockForUpdate()->findOrFail($map->id);
+            $row = $map->households()->findOrFail($household->id);
+            $plots = $row->standalone ? [] : $map->parcels()->whereInStrict('number', $row->numbers);
+            $row->additionalNumbers()->delete();
+            $row->delete();
+            foreach ($plots as $plot) {
+                Parcel::unassigned($map, $plot);
+            }
+        });
+        return redirect()->route('households.index', $request->only('q', 'page', 'location', 'zone'))->with('status', 'Đã xóa bản ghi.');
     }
 }

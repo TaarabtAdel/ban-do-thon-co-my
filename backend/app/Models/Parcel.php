@@ -2,14 +2,41 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
-class Parcel extends Model
+final class Parcel
 {
-    public $timestamps = false;
-    protected $fillable = ['number', 'points'];
-    protected $casts = ['properties' => 'array', 'points' => 'array', 'landmark' => 'boolean'];
+    public static function unassigned(VillageMap $map, array $plot): void
+    {
+        $map->households()->create($plot + [
+            'name' => $plot['landmark'] ? ($plot['properties']['Name'] ?? $plot['number']) : 'Thửa chưa gán hộ',
+            'area' => $map->name, 'standalone' => true,
+        ]);
+    }
+
+    // The caller holds the map lock. Release old numbers before assigning a new order.
+    public static function assign(VillageMap $map, Household $row, array $data, array $plots): void
+    {
+        $numbers = $data['numbers'];
+        unset($data['numbers']);
+        $previous = $row->numbers;
+        if ($row->exists) {
+            $row->additionalNumbers()->delete();
+        }
+        $map->households()->where('standalone', true)->where('landmark', false)
+            ->whereIn('number', $numbers)->when($row->exists, fn ($q) => $q->whereKeyNot($row->id))->delete();
+        $empty = ['number' => null, 'points' => null, 'properties' => null, 'landmark' => false, 'parcel_id' => null];
+        $first = $numbers ? $plots[$numbers[0]] : [];
+        $row->fill($data + ['standalone' => false] + $first + $empty)->save();
+        foreach (array_slice($numbers, 1) as $number) {
+            $map->households()->create($data + ['parent_id' => $row->id] + $plots[$number]);
+        }
+        foreach (array_diff($previous, $numbers) as $number) {
+            if (isset($plots[$number])) {
+                self::unassigned($map, $plots[$number]);
+            }
+        }
+    }
 
     public static function validateCorners(array $points): void
     {

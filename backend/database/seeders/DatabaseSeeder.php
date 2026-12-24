@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\VillageMap;
+use App\Models\Parcel;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -36,6 +37,7 @@ class DatabaseSeeder extends Seeder
             }
 
             $houses = [];
+            $plots = $map->parcels()->keyBy('number')->all();
             $files = glob(__DIR__.'/comy-cuatung/Layer*.geojson');
             natsort($files);
             if (!$files) {
@@ -45,16 +47,16 @@ class DatabaseSeeder extends Seeder
                 foreach ($this->read(basename($file))['features'] as $feature) {
                     $p = $feature['properties'];
                     $number = (string) ($p['HouseNumber'] ?? $p['Name']);
-                    $parcel = $map->parcels()->firstOrNew(['number' => $number]);
-                    if (!$parcel->exists) {
+                    if (!isset($plots[$number])) {
                         $ring = $feature['geometry']['coordinates'][0];
                         if ($ring[0] === end($ring)) {
                             array_pop($ring);
                         }
-                        $parcel->points = array_map(fn ($xy) => [$xy[0], $xy[1]], $ring);
-                        $parcel->landmark = !empty($p['standaloneLabel']);
+                        $plots[$number]['number'] = $number;
+                        $plots[$number]['points'] = array_map(fn ($xy) => [$xy[0], $xy[1]], $ring);
+                        $plots[$number]['landmark'] = !empty($p['standaloneLabel']);
                     }
-                    if (!$parcel->landmark) {
+                    if (!$plots[$number]['landmark']) {
                         $houses[$number] = trim($p['Name']);
                         $p['Name'] = $number;
                     }
@@ -62,8 +64,7 @@ class DatabaseSeeder extends Seeder
                     $p['kind'] = match ($number) {
                         '442.1' => 'cemetery', '462.1' => 'field', default => null,
                     };
-                    $parcel->properties = $p;
-                    $parcel->save();
+                    $plots[$number]['properties'] = $p;
                 }
             }
             foreach ($this->read('Gates.geojson')['features'] as $gate) {
@@ -76,21 +77,25 @@ class DatabaseSeeder extends Seeder
                 ]]);
             }
             $map->features()->create(['layer' => 'pitch', 'feature' => $this->read('pitch.geojson')]);
-            if (!$map->households()->exists()) {
-                $this->seedHouseholds($map, $houses);
+            if (!$map->households()->where('standalone', false)->exists()) {
+                $this->seedHouseholds($map, $houses, $plots);
+            }
+            $used = $map->households()->whereNotNull('number')->pluck('number')->flip()->all();
+            foreach (array_diff_key($plots, $used) as $plot) {
+                Parcel::unassigned($map, $plot);
             }
             $map->seeded_at = now();
             $map->save();
         });
     }
 
-    private function seedHouseholds(VillageMap $map, array $houses): void
+    private function seedHouseholds(VillageMap $map, array $houses, array $plots): void
     {
         foreach ($this->read('tan-an.json') as $street => $rows) {
             foreach ($rows as [$name, $numbers]) {
                 $road = $street === 'unknown' ? null : (string) $street;
                 $numbers = array_map('strval', $numbers);
-                $map->households()->create(compact('name', 'numbers', 'road') + ['area' => 'Tân An']);
+                Parcel::assign($map, $map->households()->make(), compact('name', 'numbers', 'road') + ['area' => 'Tân An'], $plots);
                 foreach ($numbers as $number) {
                     if (($houses[$number] ?? null) === $name) {
                         unset($houses[$number]);
@@ -100,8 +105,8 @@ class DatabaseSeeder extends Seeder
         }
         foreach ($houses as $number => $name) {
             if ($name !== '' && !is_numeric($name)) {
-                $map->households()->create(['name' => preg_replace('/^Hộ\s*:\s*/iu', '', $name),
-                    'numbers' => [(string) $number], 'area' => 'Cổ Mỹ']);
+                Parcel::assign($map, $map->households()->make(), ['name' => preg_replace('/^Hộ\s*:\s*/iu', '', $name),
+                    'numbers' => [(string) $number], 'area' => 'Cổ Mỹ'], $plots);
             }
         }
     }

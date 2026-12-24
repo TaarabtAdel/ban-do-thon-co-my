@@ -17,7 +17,8 @@ class VillageMap extends Model
 
     public function parcels()
     {
-        return $this->hasMany(Parcel::class, 'map_id');
+        return $this->households()->whereNotNull('points')->orderBy('id')
+            ->get(Household::BOUNDARY)->map(fn ($row) => $row->only(Household::BOUNDARY));
     }
 
     public function features()

@@ -20,8 +20,10 @@ Route::get('/', function (Request $request) {
         'map' => $map->only(['slug', 'name', 'address', 'center', 'overview']) + [
             'url' => rtrim(config('app.map_origin'), '/').'/'.$map->slug,
         ],
-        'households' => $map->households()->orderBy('id')->get(['name', 'numbers', 'road', 'area']),
-        'parcels' => $map->parcels()->orderBy('id')->get(['number', 'points', 'properties', 'landmark']),
+        'households' => $map->households()->where('standalone', false)->whereNull('parent_id')->with('additionalNumbers:id,parent_id,number')
+            ->orderBy('id')->get(['id', 'name', 'number', 'road', 'area'])
+            ->map(fn ($row) => $row->only(['name', 'numbers', 'road', 'area'])),
+        'parcels' => $map->parcels()->map(fn ($plot) => Illuminate\Support\Arr::except($plot, ['parcel_id'])),
         'gates' => $features('gate'),
         'lines' => ['type' => 'FeatureCollection', 'features' => $features('line')],
         'pitch' => $features('pitch')->first(),

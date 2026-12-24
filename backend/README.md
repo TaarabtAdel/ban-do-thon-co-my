@@ -23,7 +23,7 @@ Xem mật khẩu quản trị bằng `docker compose exec backend cat /db/admin-
 
 ## Dữ liệu và triển khai
 
-Dùng chung MySQL. Bảng `maps` liên kết một tài khoản Laravel qua `user_id` duy nhất. Các bảng `households`, `parcels`, `map_features` đều có khóa ngoại `map_id`. Mỗi cặp bản đồ và số nhà xác định một thửa đất. Trang quản trị chỉ dùng bản đồ của tài khoản đăng nhập.
+Dùng chung MySQL. Bảng `maps` liên kết một tài khoản Laravel qua `user_id` duy nhất. Bảng `households` lưu trực tiếp `number`, `landmark`, `points` và `properties`. Mỗi số nhà có một dòng, các số phụ có `parent_id` trỏ về dòng chính. Hộ chưa định vị có `number` là NULL. Cột `parcel_id` giữ ID thửa cũ. Các địa điểm và thửa chưa gán hộ có `standalone=1`. Mỗi số nhà chỉ được dùng một lần trên cùng bản đồ. Nếu hộ gắn với địa điểm, tên địa điểm và ranh giới nằm trên cùng bản ghi với hộ. Bảng `map_features` lưu các lớp khác. Cả hai bảng có khóa ngoại `map_id`. Mỗi cặp bản đồ và số nhà xác định một thửa đất. Trang quản trị chỉ dùng bản đồ của tài khoản đăng nhập.
 
 Chạy `php artisan migrate --seed --force` trong backend khi triển khai thủ công. Docker tự chạy các bước này. Migration gán dữ liệu cũ cho Cổ Mỹ. Seeder nhập dữ liệu từ `database/seeders/comy-cuatung` một lần, giữ tọa độ đã sửa và danh sách hộ hiện có. Nếu chạy ngoài Docker, mật khẩu khởi tạo nằm trong `storage/app/admin-password`.
 
@@ -42,7 +42,7 @@ VITE_MAP_SLUG=thon-moi npm run build
 
 ## Sao lưu MySQL
 
-Nút **Sao lưu SQL** xuất các dòng của thôn trong ba bảng dữ liệu dưới dạng INSERT. File chứa dữ liệu cá nhân, cần lưu riêng tư. Khi khôi phục cần có sẵn cấu trúc bảng, bản đồ cùng ID và kiểm tra trùng khóa. Tài khoản và cấu hình bản đồ cần sao lưu riêng ở cấp máy chủ.
+Nút **Sao lưu SQL** xuất các dòng của thôn trong hai bảng `households` và `map_features` dưới dạng INSERT. File chứa dữ liệu cá nhân, cần lưu riêng tư. Khi khôi phục cần có sẵn cấu trúc bảng, bản đồ cùng ID và kiểm tra trùng khóa. Tài khoản và cấu hình bản đồ cần sao lưu riêng ở cấp máy chủ.
 
 ## Kiểm tra
 
@@ -53,3 +53,5 @@ npm run build
 ```
 
 Các bài kiểm thử dùng SQLite trong bộ nhớ. Ứng dụng chạy MySQL. PHP 8.1 và Laravel 10 được giữ theo yêu cầu. Composer phát hiện cảnh báo trong laravel/framework, nesbot/carbon và laravel/pint. Chỉ dùng cục bộ. Trước khi triển khai công khai cần xử lý cảnh báo và rà soát quyền công bố thông tin hộ dân.
+
+Khi nâng cấp từ bản có bảng `parcels`, sao lưu toàn bộ MySQL, dừng ghi dữ liệu và chạy `php artisan migrate --force`. Migration kiểm tra ranh giới trước khi bỏ bảng cũ. File SQL cũ cần được nhập trên cấu trúc cũ trước khi chạy migration.

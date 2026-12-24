@@ -25,7 +25,7 @@ class BackupController extends Controller
         try {
             DB::transaction(function () use ($file, $map) {
                 $this->write($file, "SET NAMES utf8mb4;\nSTART TRANSACTION;\n");
-                foreach (['households', 'parcels', 'map_features'] as $table) {
+                foreach (['households', 'map_features'] as $table) {
                     $rows = DB::table($table)->where('map_id', $map->id)->lazyById(200);
                     foreach ($rows as $row) {
                         $values = [];
