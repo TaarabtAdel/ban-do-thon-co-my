@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Symfony\Component\Process\Process;
+use RuntimeException;
 
 class BackupController extends Controller
 {
@@ -21,31 +21,40 @@ class BackupController extends Controller
             return back()->withErrors(['backup' => 'Không tạo được tệp tạm để sao lưu.']);
         }
 
-        $dump = new Process([
-            'mysqldump', '--no-defaults', '--protocol=TCP',
-            '--host='.$db['host'], '--port='.$db['port'], '--user='.$db['username'],
-            '--single-transaction', '--quick', '--skip-lock-tables', '--skip-add-locks',
-            '--no-tablespaces', '--set-gtid-purged=OFF', '--default-character-set=utf8mb4',
-            '--hex-blob', '--result-file='.stream_get_meta_data($file)['uri'],
-            '--no-create-info', '--complete-insert', '--skip-triggers',
-            '--where=map_id='.(int) auth()->user()->map->id,
-            $db['database'], 'households', 'parcels', 'map_features',
-        ], null, ['MYSQL_PWD' => $db['password']]);
-        $dump->setTimeout(120);
-
+        $map = auth()->user()->map;
         try {
-            $dump->mustRun();
-            $size = fstat($file)['size'];
-            if (!$size) {
-                throw new \RuntimeException('Empty dump');
+            DB::transaction(function () use ($file, $map) {
+                $this->write($file, "SET NAMES utf8mb4;\nSTART TRANSACTION;\n");
+                foreach (['households', 'parcels', 'map_features'] as $table) {
+                    $rows = DB::table($table)->where('map_id', $map->id)->lazyById(200);
+                    foreach ($rows as $row) {
+                        $values = [];
+                        $columns = [];
+                        foreach ($row as $column => $value) {
+                            $columns[] = '`'.str_replace('`', '``', $column).'`';
+                            // Hex encoding preserves JSON and text regardless of SQL escape mode.
+                            $values[] = match (true) {
+                                $value === null => 'NULL',
+                                is_int($value), is_float($value) => (string) $value,
+                                default => "CONVERT(X'".bin2hex((string) $value)."' USING utf8mb4)",
+                            };
+                        }
+                        $this->write($file, "INSERT INTO `$table` (".implode(',', $columns)
+                            .') VALUES ('.implode(',', $values).");\n");
+                    }
+                }
+                $this->write($file, "COMMIT;\n");
+            });
+            if (!fflush($file) || !($size = fstat($file)['size'])) {
+                throw new RuntimeException('Cannot flush SQL backup');
             }
         } catch (\Throwable $error) {
             fclose($file);
-            Log::error('MySQL backup failed', ['exception' => get_class($error), 'exit' => $dump->getExitCode()]);
-            return back()->withErrors(['backup' => 'Không xuất được bản sao lưu. Hãy kiểm tra kết nối MySQL và công cụ mysqldump.']);
+            Log::error('MySQL backup failed', ['map_id' => $map->id, 'exception' => $error]);
+            return back()->withErrors(['backup' => 'Không xuất được bản sao lưu. Hãy kiểm tra nhật ký Laravel.']);
         }
 
-        $name = auth()->user()->map->slug.'-'.now('Asia/Ho_Chi_Minh')->format('Y-m-d_H-i-s').'.sql';
+        $name = $map->slug.'-'.now('Asia/Ho_Chi_Minh')->format('Y-m-d_H-i-s').'.sql';
         return response()->streamDownload(function () use ($file) {
             try {
                 rewind($file);
@@ -59,5 +68,12 @@ class BackupController extends Controller
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    private function write($file, string $sql): void
+    {
+        if (fwrite($file, $sql) !== strlen($sql)) {
+            throw new RuntimeException('Incomplete SQL backup');
+        }
     }
 }
