@@ -153,13 +153,42 @@ export function addVillage(map, lots, lines) {
   });
   map.addSource("village-lines", {
     type: "geojson",
-    data: lines,
+    data: {
+      ...lines,
+      features: lines.features.map(feature =>
+        feature.properties?.kind === "street"
+          ? { ...feature, properties: { ...feature.properties, class: "minor" } }
+          : feature
+      ),
+    },
   });
+  // Draw both local layers below the base road surface so junctions stay open.
+  const baseLayers = map.getStyle().layers;
+  const beforeRoad = map.getLayer("Road network") ? "Road network" : "houses-markers";
+  for (const [id, base, color, widths] of [
+    ["street-casing", "Road network outline", "#d9d9d9", [3, 6, 18]],
+    ["street-surface", "Road network", "#ffffff", [2, 4, 16]],
+  ]) {
+    const paint = baseLayers.find(layer => layer.id === base)?.paint;
+    map.addLayer({
+      id,
+      type: "line",
+      source: "village-lines",
+      minzoom: 12,
+      filter: ["==", ["get", "kind"], "street"],
+      layout: { "line-cap": "butt", "line-join": "round" },
+      paint: paint || {
+        "line-color": color,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0, 14, widths[0], 16, widths[1], 20, widths[2]],
+      },
+    }, beforeRoad);
+  }
   map.addLayer(
     {
       id: "village-lines",
       type: "line",
       source: "village-lines",
+      filter: ["!=", ["get", "kind"], "street"],
       paint: {
         "line-color": "#c34032",
         "line-width": 2,
