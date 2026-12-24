@@ -1,27 +1,17 @@
-export function applyParcels(features, parcels) {
-  if (!parcels.length) return features;
-  const byNumber = new Map(features.map(feature => {
-    const { HouseNumber, Name } = feature.properties;
-    return [String(HouseNumber ?? Name), feature];
-  }));
-  for (const { number, points } of parcels) {
-    const source = byNumber.get(number) ?? {
-      type: "Feature", properties: { HouseNumber: number, Name: number },
-    };
-    byNumber.set(number, {
-      ...source,
-      geometry: { type: "Polygon", coordinates: [[...points, points[0]]] },
-    });
-  }
-  return [...byNumber.values()];
+export function parcelFeature({ number, points, properties, landmark }) {
+  return {
+    type: "Feature",
+    properties: { Name: number, ...properties, HouseNumber: number, standaloneLabel: landmark },
+    geometry: { type: "Polygon", coordinates: [[...points, points[0]]] },
+  };
 }
 
-export function withHouseLabel(feature, index, { residents, managed }) {
+export function withHouseLabel(feature, index, { residents }) {
   const { Name, HouseNumber, featured, standaloneLabel, approximate } = feature.properties;
   const name = String(Name ?? "").trim();
   const numericName = /^\d+(?:\.\d+)?$/.test(name) ? name.replace(/\.0+$/, "") : "";
   const number = String(HouseNumber ?? numericName);
-  const household = numericName || (managed && !standaloneLabel) ? "" : name.replace(/^Hộ\s*:\s*/i, "");
+  const household = numericName || !standaloneLabel ? "" : name.replace(/^Hộ\s*:\s*/i, "");
   const [resident, ...others] = residents.get(number) ?? [];
   const label = household
     ? (standaloneLabel ? household : `Hộ: ${household}`)

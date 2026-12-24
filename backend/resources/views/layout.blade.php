@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@yield('title', 'Quản lý hộ dân') · Cổ Mỹ</title>
+<title>@yield('title', 'Quản lý hộ dân') · Bản đồ thông minh</title>
 <link rel="stylesheet" href="/bootstrap.min.css">
 <link rel="stylesheet" href="/admin.css?v={{ filemtime(public_path('admin.css')) }}">
 </head>
@@ -23,10 +23,10 @@
 </svg>
 @if(!request()->routeIs('login'))
 <header class="top"><div class="wrap bar">
-<a class="brand" href="/admin"><span class="mark"><svg class="ico"><use href="#map"/></svg></span>Cổ Mỹ <span class="brand-sub">Quản trị bản đồ</span></a>
+<a class="brand" href="/quan-tri"><span class="mark"><svg class="ico"><use href="#map"/></svg></span>{{ auth()->user()->map->name }} <span class="brand-sub">Quản trị bản đồ</span></a>
 <div class="account"><span class="avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name,0,1)) }}</span>
 <span>{{ auth()->user()->name }}</span>
-<form method="post" action="/admin/logout">@csrf<button class="logout" aria-label="Đăng xuất" title="Đăng xuất"><svg class="ico"><use href="#exit"/></svg><span>Đăng xuất</span></button></form>
+<form method="post" action="/quan-tri/logout">@csrf<button class="logout" aria-label="Đăng xuất" title="Đăng xuất"><svg class="ico"><use href="#exit"/></svg><span>Đăng xuất</span></button></form>
 </div>
 </div></header>
 @endif

@@ -6,7 +6,7 @@
 <div class="actions">
 <form action="{{ route('admin.backup') }}" method="post">
 @csrf
-<button class="btn btn-light" title="Tải toàn bộ cơ sở dữ liệu MySQL, gồm cả tài khoản quản trị">
+<button class="btn btn-light" title="Tải dữ liệu hộ dân, thửa đất và các lớp của thôn">
 <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
 Sao lưu SQL</button>
 </form>
@@ -22,7 +22,7 @@ Sao lưu SQL</button>
 @endforeach
 </nav>
 <section class="panel records">
-<form class="filters" action="/admin">
+<form class="filters" action="/quan-tri">
 @if($location)<input type="hidden" name="location" value="{{ $location }}">@endif
 <div class="searchbox"><svg class="ico"><use href="#search"/></svg>
 <input class="form-control" type="search" name="q" value="{{ $q }}" placeholder="Tìm theo tên chủ hộ hoặc số nhà" aria-label="Tìm hộ"></div>
@@ -31,7 +31,7 @@ Sao lưu SQL</button>
 @foreach($zones as $area)<option value="{{ $area }}" @selected($zone===$area)>{{ $area }}</option>@endforeach
 </select>
 <button class="btn btn-light">Tìm kiếm</button>
-@if($q!=='' || $zone!=='' || $location)<a href="/admin">Đặt lại</a>@endif
+@if($q!=='' || $zone!=='' || $location)<a href="/quan-tri">Đặt lại</a>@endif
 </form>
 <div class="list-head record"><span>Chủ hộ</span><span>Số nhà</span><span>Khu vực</span><span>Vị trí</span><span>Thao tác</span></div>
 @forelse($rows as $row)
@@ -47,7 +47,7 @@ Sao lưu SQL</button>
 </form>
 </article>
 @empty
-<div class="text-center p-5"><h2>Không tìm thấy hộ dân</h2><a href="/admin">Xem tất cả hộ dân</a></div>
+<div class="text-center p-5"><h2>Không tìm thấy hộ dân</h2><a href="/quan-tri">Xem tất cả hộ dân</a></div>
 @endforelse
 @if($rows->count())
 <nav class="bar pages" aria-label="Phân trang">

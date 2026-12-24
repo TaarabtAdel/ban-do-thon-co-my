@@ -1,18 +1,17 @@
 import { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
-export const BASE_URL = "https://taarabtadel.github.io/ban-do-thon-co-my-build";
 
 export function mapHash(map, { lat, lng } = map.getCenter()) {
   return `#${map.getZoom().toFixed(2)}/${lat.toFixed(6)}/${lng.toFixed(6)}/${map.getBearing().toFixed(0)}/${map.getPitch().toFixed(0)}`;
 }
 
-export default function HouseQr({ house, mapRef }) {
+export default function HouseQr({ baseUrl, house, mapRef }) {
   const dialog = useRef(null);
   const [url, setUrl] = useState("");
 
   function openQr() {
-    const base = BASE_URL.replace(/\/+$/, "");
+    const base = baseUrl.replace(/\/+$/, "");
     setUrl(`${base}/${mapHash(mapRef.current, house)}`);
     dialog.current.showModal();
   }

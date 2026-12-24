@@ -1,4 +1,4 @@
-# Quản lý hộ dân Cổ Mỹ
+# Bản đồ thông minh
 
 Từ thư mục gốc của dự án, chạy Docker Desktop và các lệnh sau.
 
@@ -6,7 +6,7 @@ Từ thư mục gốc của dự án, chạy Docker Desktop và các lệnh sau.
 node setup.mjs
 docker compose up -d --build
 npm ci
-npm run dev -- --host 127.0.0.1
+npm run build
 ```
 
 Trang thêm và sửa dùng MapLibre cùng các lớp bản đồ của frontend. Chạy `npm run admin:map` ở thư mục gốc để tạo lại tài nguyên trong backend/public/build/map sau khi sửa mã bản đồ. Lệnh này cũng chạy khi cài thư viện npm, khởi động Vite hoặc build frontend. Sau khi tạo tài nguyên, trang quản trị chạy độc lập với Vite. Trình duyệt cần WebGL và kết nối MapTiler để tải nền.
@@ -15,23 +15,34 @@ Lần đầu khởi động, chờ Laravel hoàn tất cài thư viện và nh�
 
 | Dịch vụ | Địa chỉ | Tài khoản |
 |---|---|---|
-| Bản đồ | http://127.0.0.1:5173 | Công khai |
-| Laravel + Bootstrap 4.6.2 | http://127.0.0.1:8000/admin | admin@example.com |
+| Bản đồ | http://127.0.0.1:8000/comy-cuatung/ | Công khai |
+| Laravel + Bootstrap 4.6.2 | http://127.0.0.1:8000/quan-tri | admin@example.com |
 | phpMyAdmin | http://127.0.0.1:8080 | map |
 
 Xem mật khẩu quản trị bằng `docker compose exec backend cat /db/admin-password`. Mật khẩu MySQL là giá trị MAP_PASSWORD trong .env ở thư mục gốc. Giữ riêng file này và backend/.env. MySQL 8.4 dùng database map, máy chủ mysql trong mạng Docker. Dừng bằng `docker compose down`. Không thêm -v nếu cần giữ dữ liệu và mật khẩu.
 
-## Dữ liệu
+## Dữ liệu và triển khai
 
-Lần đầu, DatabaseSeeder đọc src/tan-an.json và public/data/Layer*.geojson. Các thửa trùng số dùng chung danh sách hộ. Các địa điểm standaloneLabel giữ tên gốc. Hộ chưa có số nhà vẫn tìm được theo tên. Bảng parcels lưu các góc theo thứ tự [kinh độ, vĩ độ] cho từng số nhà. Khi sửa, chọn số nhà ở danh sách trên bản đồ và kéo góc hoặc chọn Vẽ lại. Khi thêm số nhà mới, phóng to vị trí cần vẽ, chọn 4 điểm tuần tự quanh nhà rồi lưu. Lùi 1 điểm bỏ góc vừa chọn. Khôi phục trả về hình đã lưu. Hình cũ có hơn 4 góc được giữ nguyên đến khi vẽ lại. Xóa hộ dân vẫn giữ thửa đất. GET /api/households?map=1 trả về danh sách hộ và tọa độ. Bản đồ tự khép kín đa giác.
+Dùng chung MySQL. Bảng `maps` liên kết một tài khoản Laravel qua `user_id` duy nhất. Các bảng `households`, `parcels`, `map_features` đều có khóa ngoại `map_id`. Mỗi cặp bản đồ và số nhà xác định một thửa đất. Trang quản trị chỉ dùng bản đồ của tài khoản đăng nhập.
 
-Sau khi lưu, tải lại bản đồ. Trong chế độ dev, ứng dụng đọc GET /api/households trên 127.0.0.1:8000. API công khai tên, khu vực, đường và số nhà. Khi API không truy cập được, bản đồ dùng dữ liệu tĩnh ban đầu, có thể hiện lại tên cũ. Bản build tĩnh mặc định dùng dữ liệu gốc. Đặt VITE_HOUSEHOLDS_API trong .env trước khi chạy npm run build nếu cần dùng API, ví dụ VITE_HOUSEHOLDS_API=/api/households khi có reverse proxy cùng tên miền.
+Chạy `php artisan migrate --seed --force` trong backend khi triển khai thủ công. Docker tự chạy các bước này. Migration gán dữ liệu cũ cho Cổ Mỹ. Seeder nhập dữ liệu từ `database/seeders/comy-cuatung` một lần, giữ tọa độ đã sửa và danh sách hộ hiện có. Nếu chạy ngoài Docker, mật khẩu khởi tạo nằm trong `storage/app/admin-password`.
+
+Trỏ web server tới `backend/public`, ưu tiên `index.html` cho thư mục bản đồ và chuyển các đường dẫn động về `index.php`. Đặt `APP_URL` và `MAP_ORIGIN` thành `https://bandothongminh.com` trong `backend/.env`. Mã QR dùng MAP_ORIGIN và slug. Build mặc định ghi vào `backend/public/comy-cuatung/`. Chạy `npm run dev` để dùng Vite và proxy API đến Laravel cục bộ.
+
+API công khai `GET /api?slug=comy-cuatung` trả thông tin bản đồ, tên hộ, khu vực, đường, số nhà, ranh giới và các lớp địa điểm. Thiếu slug trả 422, slug không tồn tại trả 404. Sau khi sửa dữ liệu chỉ cần tải lại trang. Không dùng thư mục dist cũ để triển khai.
+
+## Thêm thôn
+
+Ví dụ trong terminal zsh tại thư mục gốc, thay slug và email bằng giá trị thật. Lệnh hỏi thông tin thôn, tâm bản đồ và mật khẩu. Đăng nhập tại `/quan-tri` để thêm hộ và vẽ thửa đất.
+
+```sh
+docker compose exec backend php artisan map:create thon-moi admin@example.org
+VITE_MAP_SLUG=thon-moi npm run build
+```
 
 ## Sao lưu MySQL
 
-Đăng nhập /admin và nhấn **Sao lưu SQL**. File co-my-YYYY-MM-DD_HH-mm-ss.sql dùng giờ Việt Nam và chứa toàn bộ bảng của database map, kể cả dữ liệu tài khoản, mã xác thực và tọa độ. Bộ lọc danh sách không ảnh hưởng đến bản sao lưu. File không mã hóa, cần lưu ở nơi riêng tư. File không bao gồm mã nguồn, .env hay các tài nguyên bản đồ tĩnh.
-
-Khi cần kiểm tra khôi phục, chọn một cơ sở dữ liệu trống trên MySQL 8.4 trong phpMyAdmin, vào Import và chọn file SQL. File có lệnh thay thế các bảng cùng tên nên cần kiểm tra kỹ cơ sở dữ liệu đích trước khi nhập.
+Nút **Sao lưu SQL** xuất các dòng của thôn trong ba bảng dữ liệu dưới dạng INSERT. File chứa dữ liệu cá nhân, cần lưu riêng tư. Khi khôi phục cần có sẵn cấu trúc bảng, bản đồ cùng ID và kiểm tra trùng khóa. Tài khoản và cấu hình bản đồ cần sao lưu riêng ở cấp máy chủ.
 
 ## Kiểm tra
 

@@ -55,6 +55,7 @@ return [
     |
     */
 
+    'map_origin' => env('MAP_ORIGIN', 'https://bandothongminh.com'),
     'url' => env('APP_URL', 'http://localhost'),
 
     'asset_url' => env('ASSET_URL'),

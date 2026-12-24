@@ -14,11 +14,11 @@ class AdminController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        if (!Auth::attempt($credentials + ['is_admin' => true])) {
+        if (!Auth::attempt($credentials + ['is_admin' => true, fn ($query) => $query->has('map')])) {
             return back()->withErrors(['email' => 'Email hoặc mật khẩu không đúng.'])->onlyInput('email');
         }
         $request->session()->regenerate();
-        return redirect('/admin');
+        return redirect('/quan-tri');
     }
 
     public function logout(Request $request)
@@ -26,7 +26,7 @@ class AdminController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect('/login');
+        return redirect('/quan-tri/login');
     }
 
     public function index(Request $request)
@@ -35,8 +35,8 @@ class AdminController extends Controller
         $zone = trim((string) $request->string('zone'));
         $filter = (string) $request->string('location');
         $location = in_array($filter, ['mapped', 'missing'], true) ? $filter : '';
-        $zones = Household::distinct()->orderBy('area')->pluck('area');
-        $query = Household::when($q !== '', function ($query) use ($q) {
+        $zones = $request->user()->map->households()->distinct()->orderBy('area')->pluck('area');
+        $query = $request->user()->map->households()->when($q !== '', function ($query) use ($q) {
             $query->where(fn ($match) => $match->where('name', 'like', "%$q%")->orWhereJsonContains('numbers', $q));
         })->when($zone !== '', fn ($query) => $query->where('area', $zone));
         $total = (clone $query)->count();
@@ -59,14 +59,14 @@ class AdminController extends Controller
     public function edit(Household $household)
     {
         $residents = [];
-        foreach (Household::orderBy('id')->get(['numbers', 'name', 'road', 'area']) as $row) {
+        foreach (auth()->user()->map->households()->orderBy('id')->get(['numbers', 'name', 'road', 'area']) as $row) {
             foreach ($row->numbers as $number) {
                 $residents[$number] ??= implode(' · ', array_filter([
                     'Hộ: '.$row->name, $row->road ? 'Đường '.$row->road : null, $row->area,
                 ]));
             }
         }
-        return view('household-form', ['item' => $household, 'parcels' => Parcel::all(), 'residents' => $residents]);
+        return view('household-form', ['item' => $household, 'parcels' => auth()->user()->map->parcels()->get(), 'residents' => $residents]);
     }
 
     public function save(Request $request, ?Household $household = null)
@@ -94,8 +94,9 @@ class AdminController extends Controller
         ], ['numbers.*.distinct' => 'Số nhà bị lặp.',
             'shapes.*.points.size' => 'Vui lòng chọn đủ 4 góc nhà.'])->validate();
 
-        DB::transaction(function () use ($data, $household, $shapes) {
-            $existing = Parcel::whereIn('number', $data['numbers'])->lockForUpdate()->get()->keyBy('number');
+        $map = $request->user()->map;
+        DB::transaction(function () use ($map, $data, $household, $shapes) {
+            $existing = $map->parcels()->whereIn('number', $data['numbers'])->lockForUpdate()->get()->keyBy('number');
             foreach ($shapes as $shape) {
                 $number = $shape['number'];
                 if (!in_array($number, $data['numbers'], true) || !array_is_list($shape['points'])) {
@@ -103,7 +104,7 @@ class AdminController extends Controller
                 }
                 $points = array_map(fn ($xy) => [(float) $xy[0], (float) $xy[1]], $shape['points']);
                 Parcel::validateCorners($points);
-                $parcel = $existing->get($number) ?? new Parcel(['number' => $number]);
+                $parcel = $existing->get($number) ?? $map->parcels()->make(['number' => $number]);
                 if ($parcel->landmark) {
                     throw ValidationException::withMessages(['numbers' => 'Không thể sửa địa điểm công cộng.']);
                 }
@@ -116,7 +117,7 @@ class AdminController extends Controller
                     throw ValidationException::withMessages(['numbers.0' => "Hãy vẽ đủ 4 góc cho nhà số $number hoặc chọn số nhà dân đã có."]);
                 }
             }
-            ($household ?? new Household)->fill($data)->save();
+            ($household ?? $map->households()->make())->fill($data)->save();
         });
         return redirect()->route('households.index', $request->only('q', 'page', 'location', 'zone'))->with('status', 'Đã lưu hộ dân.');
     }

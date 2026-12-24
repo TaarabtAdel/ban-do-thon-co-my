@@ -1,26 +1,14 @@
 import { addCemetery } from "./cemetery.js";
-import { pitch as footballPitch, addPitch } from "./pitch.js";
+import { addPitch } from "./pitch.js";
 import { MAP_STYLE, polygonBounds, addPlaceLayersToMap } from "./placeLayers.js";
 import { addVillage, setVillage } from "./village.js";
 import HouseQr, { mapHash } from "./HouseQr.jsx";
-import { withHouseLabel, applyParcels } from "./houseLabels.js";
+import { withHouseLabel, parcelFeature } from "./houseLabels.js";
 import { requestPosition } from "./location.js";
 import { fetchRoute, navigate } from "./navigation.js";
-import { normalize, loadHouseholds } from "./households.js";
+import { normalize } from "./households.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
-
-const HOUSE_FILES = [
-  "Layer 1-20.geojson",
-  "Layer 21-40.geojson",
-  "Layer 41-60.geojson",
-  "Layer 61-80.geojson",
-  "Layer 81-111.geojson",
-  "Layer 112-200.geojson",
-  "Layer 201-230.geojson",
-  "Layer 300-400.geojson",
-  "Layer 400-500.geojson",
-];
 
 function createRouteArrowImage() {
   const canvas = document.createElement("canvas");
@@ -106,7 +94,9 @@ function formatRouteStep({ maneuver = {}, name, distance }) {
   return { arrow, instruction: verb + suffix, distance };
 }
 
-export default function App() {
+export default function App({ directory }) {
+  const { pitch: footballPitch, map: metadata } = directory;
+  const villageName = "Thôn " + metadata.name;
   const [live, setLive] = useState(null);
   const session = useRef(null);
   const preview = useRef(null);
@@ -150,58 +140,26 @@ export default function App() {
   }, [places, search, unlocated]);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function loadPlaces() {
-      async function loadFile(file) {
-        const response = await fetch(`./data/${encodeURIComponent(file)}?v=${__BUILD_VERSION__}`);
-        if (!response.ok) throw new Error(`Không thể tải ${file}`);
-        return response.json();
-      }
-
-      const [directory, gates, ...collections] = await Promise.all([
-        loadHouseholds(),
-        loadFile("Gates.geojson").catch(error => {
-          console.error(error);
-          return { features: [] };
-        }),
-        ...HOUSE_FILES.map(loadFile),
-      ]);
-
-      if (cancelled) return;
-
-      const polygons = collections.flatMap((collection) =>
-        collection.features
-          .filter((feature) => feature.geometry?.type === "Polygon")
-      );
-      const features = applyParcels(polygons, directory.parcels)
-        .map((feature, index) => withHouseLabel(feature, index, directory));
-      setUnlocated(directory.unlocated);
-      const points = gates.features
-        .filter(feature => feature.geometry?.type === "Point")
-        .map((feature, index) => ({
-          ...feature,
-          id: features.length + index + 1,
-          properties: { ...feature.properties, label: String(feature.properties.Name || "Chưa xác định"), infoTitle: "Thông tin cổng chào" },
-        }));
-      setPlaces([...features, ...points, footballPitch]);
-    }
-
-    loadPlaces().catch((error) => console.error(error));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    const features = directory.parcels.map((parcel, index) =>
+      withHouseLabel(parcelFeature(parcel), index, directory));
+    setUnlocated(directory.unlocated);
+    const points = directory.gates.map((feature, index) => ({
+      ...feature,
+      id: features.length + index + 1,
+      properties: { ...feature.properties, label: String(feature.properties.Name || "Chưa xác định"), infoTitle: "Thông tin cổng chào" },
+    }));
+    setPlaces([...features, ...points, footballPitch].filter(Boolean));
+  }, [directory, footballPitch]);
 
   useEffect(() => {
     if (!mapContainer.current || mapRef.current) return;
 
-    maplibregl.setWorkerUrl("./maplibre-gl-worker.mjs");
+    maplibregl.setWorkerUrl(import.meta.env.BASE_URL + "maplibre-gl-worker.mjs");
 
     const map = new maplibregl.Map({
       container: mapContainer.current,
       style: MAP_STYLE,
-      center: [107.08575, 17.007],
+      center: metadata.center,
       zoom: 14.5,
       pitch: 55,
       bearing: 0,
@@ -266,12 +224,12 @@ export default function App() {
     const features = places.filter(place => place !== footballPitch && place.geometry.type === "Polygon");
     const points = places.filter(place => place.geometry.type === "Point");
     const placesById = new Map(places.map(place => [place.id, place]));
-    const field = features.find(f => f.properties.number === "462.1");
-    const cemetery = features.find(f => f.properties.number === "442.1");
+    const field = features.find(f => f.properties.kind === "field");
+    const cemetery = features.find(f => f.properties.kind === "cemetery");
     const houses = features.filter(f => f !== field && f !== cemetery);
     if (!addPlaceLayersToMap(map, houses, points)) return;
 
-    addPitch(map, field);
+    addPitch(map, field, footballPitch);
     const interactiveLayers = ["pitch", "pitch-label", "gate-markers", "house-labels", "houses-markers"];
     if (cemetery) {
       addCemetery(map, cemetery, pointInPolygon);
@@ -375,7 +333,7 @@ export default function App() {
       },
     });
 
-    addVillage(map, houses);
+    addVillage(map, houses, directory.lines);
     setVillage(map, true);
     setMapReady(true);
     fitPlaces(map, places);
@@ -388,7 +346,7 @@ export default function App() {
       const placeAtUrl = points.find(({ geometry }) => {
         const [x, y] = geometry.coordinates;
         return x.toFixed(6) === lng.toFixed(6) && y.toFixed(6) === lat.toFixed(6);
-      }) ?? [footballPitch, ...features].find((feature) =>
+      }) ?? [footballPitch, ...features].filter(Boolean).find((feature) =>
         pointInPolygon(lng, lat, feature.geometry.coordinates[0])
       );
       if (placeAtUrl) map.once("idle", () => !routeModeRef.current && !locationRequest.current && selectPlace(placeAtUrl));
@@ -412,7 +370,7 @@ export default function App() {
       );
     }
 
-    const isLandmark = ["442.1", "462.1"].includes(feature.properties.number);
+    const isLandmark = Boolean(feature.properties.kind);
     const isHouse = !isPoint && feature !== footballPitch && !isLandmark;
     selectedIdRef.current = isHouse ? placeId : null;
     if (isHouse) {
@@ -727,7 +685,7 @@ export default function App() {
 
       <header className="map-title">
         <span className="status-dot" />
-        <span>Thôn Cổ Mỹ</span>
+        <span>{villageName}</span>
       </header>
 
       <div className="search-wrap">
@@ -777,7 +735,7 @@ export default function App() {
                   <strong>{feature.properties.label}</strong>
                   <span>
                     {feature.properties.number && `Số nhà ${feature.properties.number} · `}
-                    {feature.properties.detail || "Thôn Cổ Mỹ"}
+                    {feature.properties.detail || villageName}
                   </span>
                 </button>
               </li>
@@ -803,10 +761,10 @@ export default function App() {
         <aside className="house-panel" role="dialog" aria-label={selectedHouse.name}>
           <button className="house-panel-close" type="button" aria-label="Đóng" onClick={clearSelection}>×</button>
           <div className="house-panel-header">
-            <span className="house-panel-kicker">Thôn Cổ Mỹ</span>
+            <span className="house-panel-kicker">{villageName}</span>
             <h2>{selectedHouse.name.split(" · ")[0]}</h2>
             {selectedHouse.detail && <p>{selectedHouse.detail}</p>}
-            {selectedHouse.id !== "gps" && <p>Vị trí: thôn Cổ Mỹ, xã Cửa Tùng, tỉnh Quảng Trị</p>}
+            {selectedHouse.id !== "gps" && <p>Vị trí: {metadata.address}</p>}
             {selectedHouse.id === "gps" && (
               <p>Tọa độ: {selectedHouse.coordinates}<br />Độ chính xác: khoảng {selectedHouse.accuracy} m</p>
             )}
@@ -898,7 +856,7 @@ export default function App() {
               {selectedHouse.area && <span>{selectedHouse.area}</span>}
               <span className="house-coordinates">Tọa độ: {selectedHouse.coordinates}</span>
             </div>
-            <HouseQr key={selectedHouse.id} house={selectedHouse} mapRef={mapRef} />
+            <HouseQr baseUrl={metadata.url} key={selectedHouse.id} house={selectedHouse} mapRef={mapRef} />
           </div>}
         </aside>
       )}
@@ -915,7 +873,7 @@ export default function App() {
               const camera = { pitch: 58, duration: 900 };
               if (map.getZoom() < 16) {
                 // Start the overview demo where many adjoining lots are visible.
-                camera.center = [107.095371, 17.017802];
+                camera.center = metadata.overview ?? metadata.center;
                 camera.zoom = 18.7;
               }
               map.easeTo(camera);

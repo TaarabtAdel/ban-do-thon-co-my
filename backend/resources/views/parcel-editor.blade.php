@@ -13,7 +13,7 @@
 </div>
 </div>
 <p id="map-warning" role="alert" class="alert alert-warning" hidden></p>
-<div id="parcel-map" aria-label="Bản đồ vẽ bốn góc nhà"></div>
+<div id="parcel-map" data-slug="{{ auth()->user()->map->slug }}" data-center='@json(auth()->user()->map->center)'  aria-label="Bản đồ vẽ bốn góc nhà"></div>
 <div id="draw-status" role="status" class="mt-2 font-weight-bold"></div>
 <small>Chọn 4 góc theo thứ tự quanh nhà. Kéo từng chấm để chỉnh vị trí. Dùng con lăn hoặc hai ngón tay để phóng to.</small>
 <details><summary class="small">Tọa độ các góc (kinh độ, vĩ độ)</summary><ol id="coordinates" class="small"></ol></details>

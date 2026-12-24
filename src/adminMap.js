@@ -2,20 +2,23 @@ import * as gl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MAP_STYLE, addPlaceLayersToMap } from './placeLayers.js';
 import { addVillage, setVillage } from './village.js';
-import { withHouseLabel } from './houseLabels.js';
+import { parcelFeature, withHouseLabel } from './houseLabels.js';
 
 export function createEditorMap(parcels, residents, onClick, onDrag) {
   const container = document.getElementById('parcel-map');
   const toggle = document.getElementById('perspective');
   const warning = document.getElementById('map-warning');
   const warn = text => { warning.hidden = false; warning.textContent = text; };
-  const data = fetch('/build/map/village.json').then(r => r.json()).catch(() => {
+  const data = fetch(`/api?slug=${encodeURIComponent(container.dataset.slug)}`).then(r => {
+    if (!r.ok) throw new Error(r.statusText);
+    return r.json();
+  }).catch(() => {
     warn('Không tải được lớp cổng và đường thôn.');
-    return { landmarks: {}, gates: [], lines: { type: 'FeatureCollection', features: [] } };
+    return { gates: [], lines: { type: 'FeatureCollection', features: [] } };
   });
   gl.setWorkerUrl('/build/map/worker.js');
   const map = new gl.Map({
-    container, style: MAP_STYLE, center: [107.08575, 17.007], zoom: 15,
+    container, style: MAP_STYLE, center: JSON.parse(container.dataset.center), zoom: 15,
     minZoom: 12, maxZoom: 22, pitch: 55, maxPitch: 70,
     doubleClickZoom: false, attributionControl: { compact: true },
   });
@@ -54,12 +57,9 @@ export function createEditorMap(parcels, residents, onClick, onDrag) {
 
   map.once('load', async () => {
     clearTimeout(timeout);
-    const { landmarks, gates, lines } = await data;
-    const lots = [...parcels.values()].map(({ number, points, landmark }, index) => withHouseLabel({
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [[...points, points[0]]] },
-      properties: { HouseNumber: number, Name: landmarks[number] || number, standaloneLabel: landmark },
-    }, index, { residents, managed: true }));
+    const { gates, lines } = await data;
+    const lots = [...parcels.values()].map((parcel, index) =>
+      withHouseLabel(parcelFeature(parcel), index, { residents }));
     addPlaceLayersToMap(map, lots, gates);
     addVillage(map, lots, lines);
     setVillage(map, true);

@@ -11,7 +11,7 @@
 @csrf
 @if($item->exists) @method('PUT') @endif
 <label>Tên chủ hộ<input class="form-control" name="name" required maxlength="150" value="{{ old('name', $item->name) }}"></label>
-<label>Khu vực<input class="form-control" name="area" required value="{{ old('area', $item->area ?? 'Cổ Mỹ') }}"></label>
+<label>Khu vực<input class="form-control" name="area" required value="{{ old('area', $item->area ?? auth()->user()->map->name) }}"></label>
 <label>Đường<input class="form-control" name="road" value="{{ old('road', $item->road) }}"></label>
 <label>Số nhà<input class="form-control" id="numbers" name="numbers" placeholder="Ví dụ 12, 15" value="{{ old('numbers', implode(', ', $item->numbers ?? [])) }}">
 <small>Phân cách bằng dấu phẩy. Để trống nếu chưa xác định vị trí.</small></label>

@@ -7,12 +7,9 @@ use Illuminate\Validation\ValidationException;
 
 class Parcel extends Model
 {
-    protected $primaryKey = 'number';
-    protected $keyType = 'string';
-    public $incrementing = false;
     public $timestamps = false;
     protected $fillable = ['number', 'points'];
-    protected $casts = ['points' => 'array', 'landmark' => 'boolean'];
+    protected $casts = ['properties' => 'array', 'points' => 'array', 'landmark' => 'boolean'];
 
     public static function validateCorners(array $points): void
     {

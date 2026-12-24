@@ -4,10 +4,10 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\BackupController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/admin');
-Route::view('/login', 'login')->name('login');
-Route::post('/login', [AdminController::class, 'login'])->middleware('throttle:5,1');
-Route::middleware(['auth', 'can:admin'])->prefix('admin')->group(function () {
+Route::redirect('/', '/quan-tri');
+Route::view('/quan-tri/login', 'login')->name('login');
+Route::post('/quan-tri/login', [AdminController::class, 'login'])->middleware('throttle:5,1');
+Route::middleware(['auth', 'can:admin'])->prefix('quan-tri')->group(function () {
     Route::post('backup', BackupController::class)->middleware('throttle:5,1')->name('admin.backup');
     Route::post('logout', [AdminController::class, 'logout']);
     Route::get('/', [AdminController::class, 'index'])->name('households.index');

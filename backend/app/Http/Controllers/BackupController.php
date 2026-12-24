@@ -27,7 +27,9 @@ class BackupController extends Controller
             '--single-transaction', '--quick', '--skip-lock-tables', '--skip-add-locks',
             '--no-tablespaces', '--set-gtid-purged=OFF', '--default-character-set=utf8mb4',
             '--hex-blob', '--result-file='.stream_get_meta_data($file)['uri'],
-            $db['database'],
+            '--no-create-info', '--complete-insert', '--skip-triggers',
+            '--where=map_id='.(int) auth()->user()->map->id,
+            $db['database'], 'households', 'parcels', 'map_features',
         ], null, ['MYSQL_PWD' => $db['password']]);
         $dump->setTimeout(120);
 
@@ -43,7 +45,7 @@ class BackupController extends Controller
             return back()->withErrors(['backup' => 'Không xuất được bản sao lưu. Hãy kiểm tra kết nối MySQL và công cụ mysqldump.']);
         }
 
-        $name = 'co-my-'.now('Asia/Ho_Chi_Minh')->format('Y-m-d_H-i-s').'.sql';
+        $name = auth()->user()->map->slug.'-'.now('Asia/Ho_Chi_Minh')->format('Y-m-d_H-i-s').'.sql';
         return response()->streamDownload(function () use ($file) {
             try {
                 rewind($file);

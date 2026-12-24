@@ -28,3 +28,6 @@ Thumbs.db
 # Test and coverage output
 coverage/
 .nyc_output/
+
+# Local database exports
+/exports/

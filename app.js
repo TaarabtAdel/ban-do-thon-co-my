@@ -1,15 +1,4 @@
 const CENTER = [107.08575, 17.007];
-const HOUSE_FILES = [
-  "Layer 1-20.geojson",
-  "Layer 21-40.geojson",
-  "Layer 41-60.geojson",
-  "Layer 61-80.geojson",
-  "Layer 81-111.geojson",
-  "Layer 112-200.geojson",
-  "Layer 201-230.geojson"
-];
-const DATA_ROOT = "./Thôn Cổ Mỹ (2)/";
-
 const map = new maplibregl.Map({
   container: "map",
   style: {
@@ -67,20 +56,17 @@ function polygonArea(feature) {
 }
 
 async function loadData() {
-  const houseCollections = await Promise.all(
-    HOUSE_FILES.map(file =>
-      fetch(DATA_ROOT + encodeURIComponent(file)).then(r => r.json())
-    )
-  );
-
-  houseFeatures = houseCollections.flatMap(collection =>
-    collection.features
-      .filter(feature => feature.geometry?.type === "Polygon")
-      .map(feature => ({
-        ...feature,
-        id: Number(feature.properties.Name)
-      }))
-  );
+  const slug = location.pathname.split("/")[1] || "comy-cuatung";
+  const response = await fetch(`/api?slug=${encodeURIComponent(slug)}`);
+  if (!response.ok) throw new Error(response.statusText);
+  const data = await response.json();
+  map.setCenter(data.map.center);
+  houseFeatures = data.parcels.map(({ number, points, properties }, index) => ({
+    type: "Feature",
+    id: index + 1,
+    properties: { Name: number, ...properties },
+    geometry: { type: "Polygon", coordinates: [[...points, points[0]]] },
+  }));
 
   map.addSource("houses", {
     type: "geojson",
@@ -191,7 +177,7 @@ function selectHouse(feature) {
   if (highlightedId !== null) {
     map.setFeatureState({ source: "houses", id: highlightedId }, { selected: false });
   }
-  const id = Number(feature.properties.Name);
+  const id = feature.id;
   highlightedId = id;
   map.setFeatureState({ source: "houses", id }, { selected: true });
 

@@ -21,6 +21,6 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::define('admin', fn ($user) => (bool) $user->is_admin);
+        Gate::define('admin', fn ($user) => $user->is_admin && $user->map !== null);
     }
 }

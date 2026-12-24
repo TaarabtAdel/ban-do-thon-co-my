@@ -1,18 +1,3 @@
-// Thôn Cổ Mỹ (1).kml, Placemark 0C4D67A56943CC10A5E9
-const corners = [
-  [107.0951260155378, 17.01468947297364],
-  [107.0950460603297, 17.01394554560238],
-  [107.0954194363118, 17.01392503049975],
-  [107.0955033248458, 17.01469671047354],
-];
-
-export const pitch = {
-  type: "Feature",
-  id: 1000000,
-  properties: { label: "Sân bóng thôn Tân An", infoTitle: "Thông tin sân bóng" },
-  geometry: { type: "Polygon", coordinates: [[...corners, corners[0]]] },
-};
-
 // Nội suy các vạch minh họa theo hai cạnh dài của sân.
 function position(corners, x, y) {
   const [nw, sw, se, ne] = corners;
@@ -22,8 +7,8 @@ function position(corners, x, y) {
   );
 }
 
-export function addPitch(map, field) {
-  const features = field ? [pitch, field] : [pitch];
+export function addPitch(map, field, pitch) {
+  const features = [pitch, field].filter(Boolean);
   map.addSource("pitch", { type: "geojson", data: { type: "FeatureCollection", features } });
   map.addLayer({
     id: "pitch", source: "pitch", type: "fill",
@@ -51,7 +36,7 @@ export function addPitch(map, field) {
       coordinates: features.flatMap(feature => {
         const [a, b, c, d] = feature.geometry.coordinates[0];
         // Sân 462.1 có cạnh đầu tiên là cạnh ngắn.
-        const frame = feature === pitch ? corners : [b, c, d, a];
+        const frame = feature === pitch ? [a, b, c, d] : [b, c, d, a];
         return lines.map(line => line.map(([x, y]) => position(frame, x, y)));
       }),
     },
