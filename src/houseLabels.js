@@ -21,7 +21,7 @@ export function withHouseLabel(feature, index, { residents }) {
     household && resident && resident.split(" · ").slice(1).join(" · "),
     approximate && "Ranh giới ước lượng",
   ].filter(Boolean).join(" · ");
-  const mapLabel = label.replace(/ · Tân An$/, "");
+  const mapLabel = label.replace(/ · (?:Tân An|Cổ Mỹ)$/, "");
   return {
     ...feature,
     // Hai thửa có thể trùng tên. ID chỉ dùng trong phiên bản đồ hiện tại.
