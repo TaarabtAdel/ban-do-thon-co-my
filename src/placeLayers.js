@@ -43,7 +43,7 @@ function createPointMarkerImage(isQr = false) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext("2d");
-  const color = isQr ? "#075985" : "#b63b20";
+  const color = isQr ? "#4f46b5" : "#b63b20";
   ctx.fillStyle = color;
   ctx.strokeStyle = "#fff";
   ctx.lineWidth = 4;
@@ -243,6 +243,7 @@ export function addPlaceLayersToMap(map, features, points) {
     source: "gates",
     filter: ["==", ["geometry-type"], "Point"],
     layout: {
+      "icon-size": ["case", isQr, 0.85, 1],
       "icon-image": ["case", isQr, "qr-marker", "gate-marker"],
       "icon-allow-overlap": true,
       "text-field": ["get", "Name"],
@@ -254,7 +255,7 @@ export function addPlaceLayersToMap(map, features, points) {
       "text-allow-overlap": true,
     },
     paint: {
-      "text-color": ["case", isQr, "#075985", "#932c18"],
+      "text-color": ["case", isQr, "#4f46b5", "#932c18"],
       "text-halo-color": "#fff",
       "text-halo-width": 2,
     },
