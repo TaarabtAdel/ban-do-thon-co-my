@@ -94,6 +94,52 @@ function formatRouteStep({ maneuver = {}, name, distance }) {
   return { arrow, instruction: verb + suffix, distance };
 }
 
+function CompassPanel({ mapRef }) {
+  const [open, setOpen] = useState(false);
+  const [pitch, setPitch] = useState(0);
+  const [heading, setHeading] = useState(0);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!open || !map) return;
+    const sync = () => {
+      setPitch(Math.round(map.getPitch()));
+      setHeading((Math.round(map.getBearing()) + 360) % 360);
+    };
+    sync();
+    map.on("rotate", sync);
+    map.on("pitch", sync);
+    return () => {
+      map.off("rotate", sync);
+      map.off("pitch", sync);
+    };
+  }, [open, mapRef]);
+
+  const direction = ["Bắc", "Đông Bắc", "Đông", "Đông Nam", "Nam", "Tây Nam", "Tây", "Tây Bắc"][Math.round(heading / 45) % 8];
+  return (
+    <section id="compass-panel" popover="auto" aria-label="Góc nhìn bản đồ"
+      onToggle={event => setOpen(event.newState === "open")}>
+      <header>
+        <strong>Góc nhìn bản đồ</strong>
+        <button type="button" popoverTarget="compass-panel" popoverTargetAction="hide" aria-label="Đóng">×</button>
+      </header>
+      <label>Độ nghiêng <span>{pitch}°</span>
+        <input type="range" min="0" max={mapRef.current?.getMaxPitch() ?? 70} value={pitch}
+          aria-label="Độ nghiêng" onChange={event => mapRef.current.setPitch(event.target.valueAsNumber)} />
+      </label>
+      <label>Hướng nhìn <span>{direction} · {heading}°</span>
+        <input type="range" min="0" max="359" value={heading}
+          aria-label="Hướng nhìn" aria-valuetext={direction + " " + heading + "°"}
+          onChange={event => mapRef.current.setBearing(event.target.valueAsNumber)} />
+      </label>
+      <footer>
+        <button type="button" onClick={() => mapRef.current.easeTo({ bearing: 180 })}>Nhìn về Nam</button>
+        <button type="button" onClick={() => mapRef.current.resetNorth()}>Đặt lại hướng Bắc</button>
+      </footer>
+    </section>
+  );
+}
+
 export default function App({ directory }) {
   const { pitch: footballPitch, map: metadata } = directory;
   const villageName = "Thôn " + metadata.name;
@@ -871,6 +917,7 @@ export default function App({ directory }) {
         </aside>
       )}
 
+      <CompassPanel mapRef={mapRef} />
       <div className="map-controls" role="group" aria-label="Điều khiển bản đồ">
         <button type="button" className="locate-button village-toggle"
           disabled={!mapReady} aria-pressed={village}
@@ -895,9 +942,9 @@ export default function App({ directory }) {
           className="compass"
           type="button"
           disabled={!mapReady}
-          aria-label="La bàn, đưa hướng Bắc lên trên"
-          title="Đưa hướng Bắc lên trên"
-          onClick={() => mapRef.current?.resetNorth()}
+          aria-label="La bàn, chỉnh độ nghiêng và hướng nhìn"
+          title="Chỉnh độ nghiêng và hướng nhìn"
+          popoverTarget="compass-panel"
         >
           <svg ref={compassRef} viewBox="0 0 36 36" aria-hidden="true">
             <circle cx="18" cy="18" r="17" stroke="#cbd5e1" strokeWidth="1" />

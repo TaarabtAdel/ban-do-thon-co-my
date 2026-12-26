@@ -540,3 +540,43 @@ html, body, #root {
   font-weight: 600;
 }
 .map-controls .village-toggle[aria-pressed="true"] { background: #217548; box-shadow: inset 0 0 0 2px #fff, 0 3px 10px #26384d38; }
+
+#compass-panel {
+  position: fixed;
+  inset: auto 12px min(45dvh, calc(250px + env(safe-area-inset-bottom))) auto;
+  margin: 0;
+  width: min(318px, 100vw - 24px);
+  max-height: 52dvh;
+  padding: 6px 16px 8px;
+  border: 1px solid #d6dee7;
+  border-radius: 18px;
+  box-shadow: 0 6px 24px #142f5033;
+  background: white;
+  color: #26384d;
+  font-size: 14px;
+}
+#compass-panel :is(header, footer, label) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+#compass-panel button {
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  color: #125ac0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#compass-panel header button {
+  width: 42px;
+  margin-right: -10px;
+  color: inherit;
+  font-size: 24px;
+}
+#compass-panel label { margin-top: 8px; }
+#compass-panel span { font-variant-numeric: tabular-nums; color: #125ac0; }
+#compass-panel input { width: 100%; height: 32px; margin: 0; accent-color: #1664cc; }
+#compass-panel button:hover { background: #edf4ff; border-radius: 12px; }

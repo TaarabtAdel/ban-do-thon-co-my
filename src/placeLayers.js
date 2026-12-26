@@ -191,23 +191,20 @@ export function addPlaceLayersToMap(map, features, points) {
     .map(layer => layer.layout?.["text-font"])
     .find(stack => Array.isArray(stack) && stack.length && stack.every(item => typeof item === "string"));
 
+  const markerSize = (scale = size => size) => [
+    "interpolate", ["linear"], ["zoom"],
+    14, scale(0.20),
+    16, scale(0.28),
+    18, scale(0.36),
+  ];
+
   map.addLayer({
     id: "houses-markers",
     type: "symbol",
     source: "house-centers",
     layout: {
       "icon-image": "house-marker",
-      "icon-size": [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        14,
-        0.20,
-        16,
-        0.28,
-        18,
-        0.36,
-      ],
+      "icon-size": markerSize(),
       "icon-anchor": "center",
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
@@ -235,7 +232,7 @@ export function addPlaceLayersToMap(map, features, points) {
     data: { type: "FeatureCollection", features: points },
   });
   map.addImage("gate-marker", createPointMarkerImage(), { pixelRatio: 2 });
-  map.addImage("qr-marker", createPointMarkerImage(true), { pixelRatio: 2 });
+  map.addImage("qr-marker", createPointMarkerImage(true));
   const isQr = ["==", ["get", "kind"], "qr"];
   map.addLayer({
     id: "gate-markers",
@@ -243,7 +240,7 @@ export function addPlaceLayersToMap(map, features, points) {
     source: "gates",
     filter: ["==", ["geometry-type"], "Point"],
     layout: {
-      "icon-size": ["case", isQr, 0.85, 1],
+      "icon-size": markerSize(size => ["case", isQr, size, 1]),
       "icon-image": ["case", isQr, "qr-marker", "gate-marker"],
       "icon-allow-overlap": true,
       "text-field": ["get", "Name"],
