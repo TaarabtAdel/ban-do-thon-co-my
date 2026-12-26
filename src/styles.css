@@ -400,6 +400,21 @@ html, body, #root {
   cursor: pointer;
 }
 
+.map-controls .compass {
+  position: absolute;
+  grid-row: 2;
+  top: 0;
+  right: calc(100% + 8px);
+  width: 44px;
+  padding: 0;
+  background: white;
+}
+.map-controls .compass svg {
+  width: 36px;
+  height: 36px;
+  stroke: none;
+}
+
 .map-controls button:active { transform: scale(.96); }
 .map-controls .locate-button { grid-column: 1 / -1; }
 .map-controls .current-location { background: #1664cc; }

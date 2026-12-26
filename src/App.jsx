@@ -102,6 +102,7 @@ export default function App({ directory }) {
   const preview = useRef(null);
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
+  const compassRef = useRef(null);
   const popupRef = useRef(null);
   const selectedIdRef = useRef(null);
   const initialHashRef = useRef(location.hash);
@@ -171,6 +172,13 @@ export default function App({ directory }) {
     });
 
     mapRef.current = map;
+    const updateCompass = () => {
+      if (compassRef.current) {
+        compassRef.current.style.transform = `rotate(${-map.getBearing()}deg)`;
+      }
+    };
+    map.on("rotate", updateCompass);
+    updateCompass();
     window.__banDoMap = map;
     popupRef.current = new maplibregl.Popup({
       closeButton: false,
@@ -204,6 +212,7 @@ export default function App({ directory }) {
       session.current?.stop();
       preview.current?.abort();
       locationRequest.current = null;
+      map.off("rotate", updateCompass);
       map.remove();
       if (window.__banDoMap === map) delete window.__banDoMap;
       mapRef.current = null;
@@ -881,6 +890,20 @@ export default function App({ directory }) {
             }
           }}>
           3D Mô Phỏng
+        </button>
+        <button
+          className="compass"
+          type="button"
+          disabled={!mapReady}
+          aria-label="La bàn, đưa hướng Bắc lên trên"
+          title="Đưa hướng Bắc lên trên"
+          onClick={() => mapRef.current?.resetNorth()}
+        >
+          <svg ref={compassRef} viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="17" stroke="#cbd5e1" strokeWidth="1" />
+            <path d="M18 3 24 18 18 16 12 18Z" fill="#dc2626" />
+            <path d="M18 33 24 18 18 20 12 18Z" fill="#334155" />
+          </svg>
         </button>
         <button
           className="locate-button current-location"
