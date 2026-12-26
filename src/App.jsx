@@ -143,10 +143,11 @@ export default function App({ directory }) {
     const features = directory.parcels.map((parcel, index) =>
       withHouseLabel(parcelFeature(parcel), index, directory));
     setUnlocated(directory.unlocated);
-    const points = directory.gates.map((feature, index) => ({
+    const points = directory.gates.concat(directory.qrPoints ?? []).map((feature, index) => ({
       ...feature,
       id: features.length + index + 1,
-      properties: { ...feature.properties, label: String(feature.properties.Name || "Chưa xác định"), infoTitle: "Thông tin cổng chào" },
+      properties: { ...feature.properties, label: String(feature.properties.Name || "Chưa xác định"),
+        infoTitle: feature.properties.kind === "qr" ? "Thông tin điểm QR" : "Thông tin cổng chào" },
     }));
     setPlaces([...features, ...points, footballPitch].filter(Boolean));
   }, [directory, footballPitch]);
@@ -370,7 +371,7 @@ export default function App({ directory }) {
       );
     }
 
-    const isLandmark = Boolean(feature.properties.kind);
+    const isLandmark = !isPoint && Boolean(feature.properties.kind);
     const isHouse = !isPoint && feature !== footballPitch && !isLandmark;
     selectedIdRef.current = isHouse ? placeId : null;
     if (isHouse) {

@@ -25,6 +25,7 @@ Route::get('/', function (Request $request) {
             ->map(fn ($row) => $row->only(['name', 'numbers', 'road', 'area'])),
         'parcels' => $map->parcels()->map(fn ($plot) => Illuminate\Support\Arr::except($plot, ['parcel_id'])),
         'gates' => $features('gate'),
+        'qrPoints' => $features('qr'),
         'lines' => ['type' => 'FeatureCollection', 'features' => $features('line')],
         'pitch' => $features('pitch')->first(),
     ])->header('Cache-Control', 'no-store');

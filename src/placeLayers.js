@@ -39,11 +39,12 @@ function createHouseMarkerImage() {
   return context.getImageData(0, 0, size, size);
 }
 
-function createGateMarkerImage() {
+function createPointMarkerImage(isQr = false) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#b63b20";
+  const color = isQr ? "#075985" : "#b63b20";
+  ctx.fillStyle = color;
   ctx.strokeStyle = "#fff";
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -51,7 +52,20 @@ function createGateMarkerImage() {
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = "#fff";
-  ctx.fill(new Path2D("M10 25 L32 13 L54 25 L51 28 H13 Z M17 30 H47 V49 H41 V35 H23 V49 H17 Z"));
+  if (isQr) {
+    for (const [x, y] of [[14, 14], [34, 14], [14, 34]]) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(x, y, 16, 16);
+      ctx.fillStyle = color;
+      ctx.fillRect(x + 4, y + 4, 8, 8);
+    }
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(34, 34, 6, 6);
+    ctx.fillRect(44, 34, 6, 10);
+    ctx.fillRect(34, 44, 10, 6);
+  } else {
+    ctx.fill(new Path2D("M10 25 L32 13 L54 25 L51 28 H13 Z M17 30 H47 V49 H41 V35 H23 V49 H17 Z"));
+  }
   return ctx.getImageData(0, 0, 64, 64);
 }
 
@@ -220,14 +234,16 @@ export function addPlaceLayersToMap(map, features, points) {
     type: "geojson",
     data: { type: "FeatureCollection", features: points },
   });
-  map.addImage("gate-marker", createGateMarkerImage(), { pixelRatio: 2 });
+  map.addImage("gate-marker", createPointMarkerImage(), { pixelRatio: 2 });
+  map.addImage("qr-marker", createPointMarkerImage(true), { pixelRatio: 2 });
+  const isQr = ["==", ["get", "kind"], "qr"];
   map.addLayer({
     id: "gate-markers",
     type: "symbol",
     source: "gates",
     filter: ["==", ["geometry-type"], "Point"],
     layout: {
-      "icon-image": "gate-marker",
+      "icon-image": ["case", isQr, "qr-marker", "gate-marker"],
       "icon-allow-overlap": true,
       "text-field": ["get", "Name"],
       ...(font && { "text-font": font }),
@@ -238,7 +254,7 @@ export function addPlaceLayersToMap(map, features, points) {
       "text-allow-overlap": true,
     },
     paint: {
-      "text-color": "#932c18",
+      "text-color": ["case", isQr, "#075985", "#932c18"],
       "text-halo-color": "#fff",
       "text-halo-width": 2,
     },

@@ -70,6 +70,9 @@ class DatabaseSeeder extends Seeder
             foreach ($this->read('Gates.geojson')['features'] as $gate) {
                 $map->features()->create(['layer' => 'gate', 'feature' => $gate]);
             }
+            foreach ($this->read('QrPoints.geojson')['features'] as $point) {
+                $map->features()->create(['layer' => 'qr', 'feature' => $point]);
+            }
             foreach ($this->read('co-my-lines.geojson')['coordinates'] as $coordinates) {
                 $map->features()->create(['layer' => 'line', 'feature' => [
                     'type' => 'Feature', 'properties' => ['layer' => 'line'],

@@ -51,6 +51,7 @@ class ExampleTest extends TestCase
         $this->seed();
         $this->getJson('/api?slug=comy-cuatung')->assertJsonCount(524, 'parcels')
             ->assertJsonCount(487, 'households')->assertJsonCount(2, 'gates')
+            ->assertJsonCount(18, 'qrPoints')->assertJsonPath('qrPoints.17.properties.Name', 'Điểm QR 18')
             ->assertJsonCount(10, 'lines.features')->assertJsonPath('pitch.geometry.type', 'Polygon');
         Household::whereNull('parent_id')->where('standalone', false)->first()->update(['name' => 'Edited']);
         $this->seed();

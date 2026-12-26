@@ -57,10 +57,10 @@ export function createEditorMap(parcels, residents, onClick, onDrag) {
 
   map.once('load', async () => {
     clearTimeout(timeout);
-    const { gates, lines } = await data;
+    const { gates, qrPoints = [], lines } = await data;
     const lots = [...parcels.values()].map((parcel, index) =>
       withHouseLabel(parcelFeature(parcel), index, { residents }));
-    addPlaceLayersToMap(map, lots, gates);
+    addPlaceLayersToMap(map, lots, gates.concat(qrPoints));
     addVillage(map, lots, lines);
     setVillage(map, true);
     map.addSource('draft', { type: 'geojson', data: draft, maxzoom: 22, tolerance: 0 });
