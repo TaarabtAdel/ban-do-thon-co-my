@@ -286,7 +286,7 @@ export default function App({ directory }) {
     if (!addPlaceLayersToMap(map, houses, points)) return;
 
     addPitch(map, field, footballPitch);
-    const interactiveLayers = ["pitch", "pitch-label", "gate-markers", "house-labels", "houses-markers"];
+    const interactiveLayers = ["pitch", "pitch-label", "gate-markers", "qr-markers", "house-labels", "houses-markers"];
     if (cemetery) {
       addCemetery(map, cemetery, pointInPolygon);
       interactiveLayers.push("cemetery", "cemetery-label");

@@ -191,11 +191,11 @@ export function addPlaceLayersToMap(map, features, points) {
     .map(layer => layer.layout?.["text-font"])
     .find(stack => Array.isArray(stack) && stack.length && stack.every(item => typeof item === "string"));
 
-  const markerSize = (scale = size => size) => [
+  const markerSize = [
     "interpolate", ["linear"], ["zoom"],
-    14, scale(0.20),
-    16, scale(0.28),
-    18, scale(0.36),
+    14, 0.20,
+    16, 0.28,
+    18, 0.36,
   ];
 
   map.addLayer({
@@ -204,7 +204,7 @@ export function addPlaceLayersToMap(map, features, points) {
     source: "house-centers",
     layout: {
       "icon-image": "house-marker",
-      "icon-size": markerSize(),
+      "icon-size": markerSize,
       "icon-anchor": "center",
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
@@ -233,15 +233,37 @@ export function addPlaceLayersToMap(map, features, points) {
   });
   map.addImage("gate-marker", createPointMarkerImage(), { pixelRatio: 2 });
   map.addImage("qr-marker", createPointMarkerImage(true));
-  const isQr = ["==", ["get", "kind"], "qr"];
+  // Giữ biểu tượng QR khi nhãn phải nhường chỗ cho tên nhà.
+  map.addLayer({
+    id: "qr-markers",
+    type: "symbol",
+    source: "gates",
+    filter: ["==", ["get", "kind"], "qr"],
+    layout: {
+      ...labelLayout,
+      "symbol-sort-key": 1,
+      "text-field": ["get", "Name"],
+      ...(font && { "text-font": font }),
+      "text-optional": true,
+      "icon-image": "qr-marker",
+      "icon-size": markerSize,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+    paint: {
+      "text-color": "#4f46b5",
+      "text-halo-color": "#fff",
+      "text-halo-width": 2,
+    },
+  }, "house-labels");
+
   map.addLayer({
     id: "gate-markers",
     type: "symbol",
     source: "gates",
-    filter: ["==", ["geometry-type"], "Point"],
+    filter: ["all", ["==", ["geometry-type"], "Point"], ["!=", ["get", "kind"], "qr"]],
     layout: {
-      "icon-size": markerSize(size => ["case", isQr, size, 1]),
-      "icon-image": ["case", isQr, "qr-marker", "gate-marker"],
+      "icon-image": "gate-marker",
       "icon-allow-overlap": true,
       "text-field": ["get", "Name"],
       ...(font && { "text-font": font }),
@@ -252,7 +274,7 @@ export function addPlaceLayersToMap(map, features, points) {
       "text-allow-overlap": true,
     },
     paint: {
-      "text-color": ["case", isQr, "#4f46b5", "#932c18"],
+      "text-color": "#932c18",
       "text-halo-color": "#fff",
       "text-halo-width": 2,
     },
